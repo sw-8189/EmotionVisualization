@@ -198,6 +198,20 @@ export function PoemAnalysisWorkbench() {
   const loadPoemAndPlay = usePlayerStore(s => s.loadPoemAndPlay)
   const clearPoem = usePlayerStore(s => s.clearPoem)
 
+  function getValidProxyUrl(raw: string): string | null {
+    const value = raw.trim()
+    if (!value) return null
+    try {
+      const parsed = new URL(value)
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+        return null
+      }
+      return parsed.toString()
+    } catch {
+      return null
+    }
+  }
+
   function clearAll() {
     setTitle('')
     setAuthor('')
@@ -358,8 +372,9 @@ export function PoemAnalysisWorkbench() {
       setError('当前版本优先支持四句诗，请输入4句内容。')
       return
     }
-    if (!proxyUrl.trim()) {
-      setError('未配置中转接口地址，请在环境变量中设置 VITE_AI_PROXY_URL。')
+    const validProxyUrl = getValidProxyUrl(proxyUrl)
+    if (!validProxyUrl) {
+      setError('中转接口地址无效。请将 VITE_AI_PROXY_URL 设置为 Worker 的 https 地址（不要填写 API Key）。')
       return
     }
 
@@ -380,7 +395,7 @@ ${text}`
     setLoading(true)
     try {
       const tryOnce = async (appendFix?: string) => {
-        const resp = await fetch(proxyUrl, {
+        const resp = await fetch(validProxyUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
