@@ -17,6 +17,10 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      VITE_DASHSCOPE_APP_ID: ${{ vars.VITE_DASHSCOPE_APP_ID }}
+      VITE_DASHSCOPE_MODEL: ${{ vars.VITE_DASHSCOPE_MODEL }}
+      VITE_AI_PROXY_URL: ${{ vars.VITE_AI_PROXY_URL }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -29,6 +33,10 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Validate deploy env
+        run: |
+          test -n "$VITE_AI_PROXY_URL" || { echo "Missing repo variable: VITE_AI_PROXY_URL"; exit 1; }
 
       - name: Build
         run: npm run build
