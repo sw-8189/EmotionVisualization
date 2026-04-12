@@ -1,0 +1,514 @@
+import { useEffect, useRef, useState } from 'react'
+import { usePlayerStore } from '../store/playerStore'
+import { getCanvasStateFromPoem, getNarrationStateFromPoem } from '../animation/timeline'
+import { renderFrame, SCHEME_COOL, loadPoetImage, getPoetImage } from '../canvas/drawUtils'
+import liuYuxiImage from '../asset/image/刘禹锡.png'
+import wangChanglingImage from '../asset/image/王昌龄.png'
+import backgroundImage from '../asset/image/底图.png'
+
+function HighlightedText({ text, tokens, className }: { text: string; tokens: string[]; className: string }) {
+  if (!tokens.length) return <span>{text}</span>
+  const sorted = [...tokens].sort((a, b) => b.length - a.length)
+  const escaped = sorted.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+  const regex = new RegExp(`(${escaped.join('|')})`, 'g')
+  const parts = text.split(regex)
+  return (
+    <>{parts.map((part, i) =>
+      tokens.includes(part)
+        ? <span key={i} className={className}>{part}</span>
+        : <span key={i}>{part}</span>
+    )}</>
+  )
+}
+
+export function ComplexPlane() {
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const containerRef = useRef<HTMLDivElement>(null)
+  const shellRef = useRef<HTMLDivElement>(null)
+  const dprRef = useRef(1)
+  const openProgressRef = useRef(0)
+
+  const mode = usePlayerStore(s => s.mode)
+  const currentPoem = usePlayerStore(s => s.currentPoem)
+  const elapsed = usePlayerStore(s => s.elapsed)
+  const clearPoem = usePlayerStore(s => s.clearPoem)
+  const togglePlay = usePlayerStore(s => s.togglePlay)
+  const seekTo = usePlayerStore(s => s.seekTo)
+  const elapsedRef = useRef(elapsed)
+
+  useEffect(() => { elapsedRef.current = elapsed }, [elapsed])
+
+  const [imagesLoaded, setImagesLoaded] = useState(false)
+  const [isOpen, setIsOpen] = useState(false)
+  const [openProgress, setOpenProgress] = useState(0)
+  const [shellWidth, setShellWidth] = useState(0)
+
+  // 仅在有诗歌数据时展开卷轴，切换诗歌时重新展开
+  useEffect(() => {
+    if (mode === 'dynamic') {
+      setIsOpen(false)
+      const t = setTimeout(() => setIsOpen(true), 120)
+      return () => clearTimeout(t)
+    } else {
+      setIsOpen(false)
+    }
+  }, [mode, currentPoem?.id])
+
+  useEffect(() => {
+    openProgressRef.current = openProgress
+  }, [openProgress])
+
+  useEffect(() => {
+    const target = isOpen ? 1 : 0
+    const start = openProgressRef.current
+    if (Math.abs(target - start) < 0.001) {
+      setOpenProgress(target)
+      return
+    }
+
+    let rafId = 0
+    const startedAt = performance.now()
+    const duration = target > start ? 920 : 680
+    const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3)
+
+    const tick = (now: number) => {
+      const raw = Math.min((now - startedAt) / duration, 1)
+      const eased = easeOutCubic(raw)
+      const next = start + (target - start) * eased
+      openProgressRef.current = next
+      setOpenProgress(next)
+      if (raw < 1) rafId = requestAnimationFrame(tick)
+    }
+
+    rafId = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(rafId)
+  }, [isOpen])
+
+  useEffect(() => {
+    const shell = shellRef.current
+    if (!shell) return
+
+    const updateSize = () => setShellWidth(shell.clientWidth)
+    updateSize()
+
+    const observer = new ResizeObserver(() => updateSize())
+    observer.observe(shell)
+    return () => observer.disconnect()
+  }, [])
+
+  // 预加载诗人图片
+  useEffect(() => {
+    Promise.all([
+      loadPoetImage('刘禹锡', liuYuxiImage).catch(() => null),
+      loadPoetImage('王昌龄', wangChanglingImage).catch(() => null),
+    ]).finally(() => setImagesLoaded(true))
+  }, [])
+
+  // 坐标轴定义动画
+  const narr = currentPoem ? getNarrationStateFromPoem(elapsed, currentPoem) : null
+  const canvasState = currentPoem ? getCanvasStateFromPoem(elapsed, currentPoem) : null
+  const axisOpacity = canvasState?.axisOpacity ?? 0
+  const currentLine = narr?.phase === 'line' && narr.lineIdx >= 0 && currentPoem
+    ? currentPoem.lines[narr.lineIdx] ?? null
+    : null
+
+  const [defsMoved, setDefsMoved] = useState(false)
+  const [defsTextStage, setDefsTextStage] = useState<0 | 1 | 2>(0)
+  const [axisDefUnlocked, setAxisDefUnlocked] = useState(false)
+
+  useEffect(() => {
+    if (defsMoved) return
+    if (axisOpacity >= 0.95) {
+      const t = setTimeout(() => setDefsMoved(true), 120)
+      return () => clearTimeout(t)
+    }
+  }, [axisOpacity, defsMoved])
+
+  useEffect(() => {
+    if (defsTextStage !== 0) return
+    if (axisOpacity > 0) setDefsTextStage(1)
+  }, [axisOpacity, defsTextStage])
+
+
+  // 按 X 解锁竖轴定义
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null
+      const tag = target?.tagName?.toLowerCase()
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') return
+      if (e.altKey || e.ctrlKey || e.metaKey) return
+      if ((e.key === 'x' || e.key === 'X') && !axisDefUnlocked) {
+        e.preventDefault()
+        setAxisDefUnlocked(true)
+        setDefsTextStage(2)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [axisDefUnlocked])
+
+  // 右侧解析面板按 X 逐步揭示
+  const [titleStage, setTitleStage] = useState<0 | 1 | 2 | 3>(0)
+  const [revealStage, setRevealStage] = useState<0 | 1 | 2 | 3>(0)
+  const lastLineIdRef = useRef<string | null>(null)
+
+  useEffect(() => {
+    const lineId = currentLine?.id ?? null
+    if (lineId === lastLineIdRef.current) return
+    lastLineIdRef.current = lineId
+    setRevealStage(0)
+    setTitleStage(0)
+    if (!lineId) return
+    const timers = [
+      setTimeout(() => setTitleStage(1), 50),
+      setTimeout(() => setTitleStage(2), 220),
+      setTimeout(() => setTitleStage(3), 390),
+    ]
+    return () => timers.forEach(clearTimeout)
+  }, [currentLine?.id])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null
+      const tag = target?.tagName?.toLowerCase()
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') return
+      if (e.altKey || e.ctrlKey || e.metaKey) return
+      if (!currentLine) return
+      if (e.key === 'x' || e.key === 'X') {
+        if (e.repeat) return
+        e.preventDefault()
+        setRevealStage(s => (s < 3 ? ((s + 1) as 0 | 1 | 2 | 3) : s))
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [currentLine])
+
+  // ---- Global playback keyboard shortcuts ----
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null
+      const tag = target?.tagName?.toLowerCase()
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') return
+      if (e.altKey || e.ctrlKey || e.metaKey) return
+
+      if (e.code === 'Space') {
+        e.preventDefault()
+        togglePlay()
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault()
+        seekTo(elapsedRef.current + 5)
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault()
+        seekTo(elapsedRef.current - 5)
+      } else if (e.key === 'r' || e.key === 'R') {
+        e.preventDefault()
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen().catch(() => {})
+        } else {
+          document.exitFullscreen().catch(() => {})
+        }
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [togglePlay, seekTo])
+
+  // ---- Resize ----
+  useEffect(() => {
+    const container = containerRef.current
+    const canvas = canvasRef.current
+    if (!container || !canvas) return
+    const observer = new ResizeObserver(entries => {
+      const { width, height } = entries[0].contentRect
+      const dpr = window.devicePixelRatio || 1
+      dprRef.current = dpr
+      canvas.width = Math.round(width * dpr)
+      canvas.height = Math.round(height * dpr)
+      canvas.style.width = `${width}px`
+      canvas.style.height = `${height}px`
+      const ctx = canvas.getContext('2d')
+      if (ctx) { ctx.scale(dpr, dpr); drawCanvas(ctx, width, height) }
+    })
+    observer.observe(container)
+    return () => observer.disconnect()
+  }, [mode, currentPoem, elapsed, imagesLoaded])
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    const container = containerRef.current
+    if (!canvas || !container) return
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+    drawCanvas(ctx, container.clientWidth, container.clientHeight)
+  }, [elapsed, mode, currentPoem, imagesLoaded])
+
+  function drawCanvas(ctx: CanvasRenderingContext2D, w: number, h: number) {
+    if (mode === 'idle' || !currentPoem) {
+      ctx.clearRect(0, 0, w, h)
+      ctx.fillStyle = '#f2eadd'
+      ctx.fillRect(0, 0, w, h)
+      return
+    }
+    const state = getCanvasStateFromPoem(elapsed, currentPoem)
+    const poetImage = imagesLoaded ? getPoetImage(currentPoem.author) : null
+    renderFrame(ctx, w, h, currentPoem, state, SCHEME_COOL, poetImage)
+  }
+
+  const isIdle = mode === 'idle' || !currentPoem
+  const rodWidth = 44
+  const rodOverlap = 20
+  const collapsedPaperWidth = 42
+  const settledConnectorWidth = 22
+  const maxPaperWidth = shellWidth > 0
+    ? Math.max(collapsedPaperWidth, shellWidth - rodWidth * 2)
+    : collapsedPaperWidth
+  const visiblePaperWidth = collapsedPaperWidth + (maxPaperWidth - collapsedPaperWidth) * openProgress
+  const bodyWidth = visiblePaperWidth + rodOverlap * 2
+  const bodyLeft = rodWidth - rodOverlap
+  const rightRodLeft = rodWidth + visiblePaperWidth
+  const paperRevealProgress = Math.max(0, Math.min(1, (openProgress - 0.26) / 0.74))
+  const leftContentInset = 14 + (1 - openProgress) * 12
+  const rightContentInset = 16 + (1 - openProgress) * 20
+  const leftSleeveWidth = 24 + (1 - openProgress) * 12
+  const rightSleeveWidth = 24 + (1 - openProgress) * 14
+  const unfurlCoverWidth = Math.max(settledConnectorWidth, rightSleeveWidth)
+  const contentVisibility = Math.pow(paperRevealProgress, 1.35)
+
+  return (
+    <div
+      className="ancient-scroll flex items-center justify-center overflow-hidden font-notoSansSC w-full h-full relative"
+      style={{
+        backgroundImage: `linear-gradient(180deg, rgba(21, 18, 16, 0.28), rgba(21, 18, 16, 0.18)), url(${backgroundImage})`,
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
+      }}
+    >
+      {/* 卷轴总容器 */}
+      <div
+        ref={shellRef}
+        className="scroll-shell drop-shadow-[0_24px_48px_rgba(37,28,21,0.34)] scale-[0.985]"
+        style={{ width: '96%', maxWidth: '1400px', height: '88%' }}
+      >
+        {/* 左木轴 */}
+        <div className="scroll-rod scroll-rod-left absolute inset-y-0 left-0 z-30" style={{ width: `${rodWidth}px` }}>
+          <div className="scroll-rod-ink scroll-rod-ink-left" />
+          <div className="scroll-rod-collar scroll-rod-collar-left" />
+          <div className="scroll-rod-cap scroll-rod-cap-top">
+            <span className="scroll-rod-cap-tier scroll-rod-cap-tier-base" />
+            <span className="scroll-rod-cap-tier scroll-rod-cap-tier-mid" />
+            <span className="scroll-rod-cap-tier scroll-rod-cap-tier-neck" />
+            <span className="scroll-rod-cap-tier scroll-rod-cap-tier-finial" />
+          </div>
+          <div className="scroll-rod-cap scroll-rod-cap-bottom">
+            <span className="scroll-rod-cap-tier scroll-rod-cap-tier-base" />
+            <span className="scroll-rod-cap-tier scroll-rod-cap-tier-mid" />
+            <span className="scroll-rod-cap-tier scroll-rod-cap-tier-neck" />
+            <span className="scroll-rod-cap-tier scroll-rod-cap-tier-finial" />
+          </div>
+        </div>
+
+        {/* 卷轴宣纸（带展开动画） */}
+        <div
+          className="scroll-body absolute top-0 bottom-0 flex flex-row z-20 overflow-visible border-t-[15px] border-b-[15px] border-[#59514a] transition-all duration-1000 ease-[cubic-bezier(0.22,1,0.36,1)]"
+          style={{
+            left: `${bodyLeft}px`,
+            width: `${bodyWidth}px`,
+            borderRadius: `${16 - openProgress * 9}px`,
+            background: 'radial-gradient(circle at 14% 18%, rgba(81,72,65,0.16), transparent 18%), radial-gradient(circle at 87% 24%, rgba(182,154,120,0.12), transparent 18%), radial-gradient(circle at 16% 84%, rgba(160,138,111,0.14), transparent 20%), radial-gradient(circle at 84% 82%, rgba(74,67,62,0.14), transparent 18%), linear-gradient(180deg, rgba(252,248,242,0.98), rgba(244,237,226,0.98) 52%, rgba(251,247,240,0.98))',
+            boxShadow: 'inset 0 0 0 1px rgba(255,252,246,0.5), inset 0 20px 30px rgba(255,252,246,0.42), inset 0 -24px 28px rgba(118,107,93,0.1), 0 24px 40px rgba(36,27,20,0.16)',
+            borderImage: 'linear-gradient(90deg, #272524 0%, #575149 18%, #b99666 34%, #413b36 52%, #c8a779 68%, #575149 84%, #272524 100%) 22',
+          }}
+        >
+          {/* 收起状态提示 */}
+          {isIdle && (
+            <div className="absolute inset-0 z-20 flex flex-col items-center justify-center pointer-events-none select-none overflow-hidden">
+              <div className="text-[#8c7a6a] text-xs tracking-widest font-serif opacity-70 [writing-mode:vertical-rl]">待展开</div>
+            </div>
+          )}
+          {/* 底纹 */}
+          <div className="absolute inset-0 opacity-[0.05] pointer-events-none"
+            style={{ backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")` }}
+          />
+          <div className="scroll-trim scroll-trim-top" />
+          <div className="scroll-trim scroll-trim-bottom" />
+          <div className="scroll-corner-wash scroll-corner-wash-left" />
+          <div className="scroll-corner-wash scroll-corner-wash-right" />
+          <div
+            className="scroll-leading-cuff pointer-events-none z-20"
+            style={{
+              width: `${leftSleeveWidth}px`,
+              transform: `translateX(${(1 - openProgress) * -4}px)`,
+            }}
+          />
+
+          {/* 横轴/竖轴 定义文字 */}
+          <div
+            className="scroll-unfurl-cover pointer-events-none z-20"
+            style={{
+              width: `${unfurlCoverWidth}px`,
+              opacity: 0.94,
+              transform: `translateX(${(1 - openProgress) * 4}px)`,
+            }}
+          />
+          <div
+            className={`absolute z-40 pointer-events-none transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${isIdle ? 'opacity-0' : ''}`}
+            style={{ left: defsMoved ? '25%' : '72%', top: defsMoved ? '6%' : '18%', transform: 'translateX(-50%)' }}
+          >
+            <div className="text-[#4a3a2d] font-serif font-bold tracking-[0.06em] text-lg leading-relaxed"
+              style={{ textShadow: '0 2px 10px rgba(255,248,236,0.25)' }}>
+              <div className={`transition-all duration-500 ${defsTextStage >= 1 ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-1'}`}>
+                横轴：诗句的<span className="text-red-600">实景虚实</span>
+              </div>
+              <div className={`mt-1 transition-all duration-500 ${defsTextStage >= 2 ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-1'}`}>
+                竖轴：诗内的<span className="text-red-600">相对情感起伏</span>
+              </div>
+            </div>
+          </div>
+
+          {/* 内部固定宽容器 */}
+          <div
+            className="scroll-content-track flex flex-row h-full overflow-hidden"
+            style={{
+              width: `${visiblePaperWidth}px`,
+              marginLeft: `${rodOverlap}px`,
+              paddingLeft: `${leftContentInset}px`,
+              paddingRight: `${rightContentInset}px`,
+              opacity: contentVisibility,
+            }}
+          >
+
+            {/* 左半区：坐标轴 Canvas */}
+            <div ref={containerRef} className="scroll-canvas-side w-[50%] h-full relative border-r border-[#d8bf9d]/80 overflow-hidden">
+              <canvas
+                ref={canvasRef}
+                className="absolute w-full h-full origin-center"
+                style={{ display: 'block', left: '-24px', top: '50%', transform: 'translateY(-50%) scale(0.85)' }}
+              />
+              {currentPoem && (
+                <div className="absolute top-5 left-6 z-10 pointer-events-none">
+                  <span className="scroll-title-chip text-sm font-bold tracking-widest text-[#6b4932] bg-[rgba(248,238,223,0.82)] px-3 py-1.5 rounded-[6px] border border-[#8d6a4d]/24 shadow-[0_8px_18px_rgba(43,29,20,0.12)]">
+                    《{currentPoem.title}》
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {/* 右半区：解析面板 */}
+            <div className="scroll-copy-panel w-[50%] h-full relative flex flex-col justify-center items-center p-8 overflow-hidden">
+
+              {/* 逐句解析 */}
+              {narr?.phase === 'line' && currentLine && (
+                <div className="scroll-line-panel w-full flex flex-col items-center animate-[fadeIn_0.5s_ease-out]">
+
+                  {/* 当前诗句 */}
+                  <div className="scroll-poem-line text-3xl tracking-[0.15em] text-[#2d3c39] font-serif font-bold mb-6 drop-shadow-sm text-center">
+                    <HighlightedText
+                      text={currentLine.text.replace(/[，。！？；：、,.!?;:]$/, '')}
+                      tokens={currentLine.realTokens}
+                      className="text-[#9a5e4a]"
+                    />
+                  </div>
+
+                  <div className="w-28 h-[2px] bg-[#9a6d4f]/28 mb-8" />
+
+                  <div className="w-[92%] flex flex-col">
+                    <h3 className="scroll-section-title text-xl font-serif text-[#8c6246] mb-5 font-bold tracking-widest flex items-center gap-2">
+                      <span className="w-1 h-5 bg-[#8c6246] rounded-sm" />
+                      解析
+                    </h3>
+
+                    <div className="scroll-analysis-body text-xl text-[#4f463e] leading-[2.0] font-serif">
+                      <div className={`flex gap-2 items-baseline transition-all duration-300 ${titleStage >= 1 ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'}`}>
+                        <span className="text-[#8c4a4a] font-bold tracking-widest whitespace-nowrap">横轴位置</span>
+                        <span className="text-[#8c4a4a] font-bold">：</span>
+                        <span className={`transition-all duration-300 ${revealStage >= 1 ? 'opacity-100' : 'opacity-0'}`}>
+                          {currentLine.realExplanation}
+                        </span>
+                      </div>
+
+                      <div className={`mt-5 flex gap-2 items-baseline transition-all duration-300 ${titleStage >= 2 ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'}`}>
+                        <span className="text-[#8c4a4a] font-bold tracking-widest whitespace-nowrap">竖轴位置</span>
+                        <span className="text-[#8c4a4a] font-bold">：</span>
+                        <span className={`transition-all duration-300 ${revealStage >= 2 ? 'opacity-100' : 'opacity-0'}`}>
+                          {currentLine.imagExplanation}
+                        </span>
+                      </div>
+
+                      <div className={`mt-5 flex gap-2 items-baseline transition-all duration-300 ${titleStage >= 3 ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'}`}>
+                        <span className="text-[#8c4a4a] font-bold tracking-widest whitespace-nowrap">原因分析</span>
+                        <span className="text-[#8c4a4a] font-bold">：</span>
+                        <span className={`transition-all duration-300 ${revealStage >= 3 ? 'opacity-100' : 'opacity-0'}`}>
+                          {currentLine.studentSummary}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* 引入阶段 */}
+              {narr?.phase === 'intro' && currentPoem && (
+                <div className="scroll-intro text-center animate-[fadeIn_0.8s_ease-out]">
+                  <div className="text-3xl font-serif font-bold text-[#2d3c39] mb-2">《{currentPoem.title}》</div>
+                  <div className="text-base text-[#617670] mb-5">{currentPoem.author}</div>
+                  {currentPoem.lines.map((ln, i) => (
+                    <div key={i} className="text-lg text-[#435753] leading-loose tracking-[0.12em] font-serif">{ln.text}</div>
+                  ))}
+                </div>
+              )}
+
+              {/* 全诗结论 */}
+              {(narr?.phase === 'product' || (narr?.phase === 'idle' && elapsed > 0)) && currentPoem?.productConclusion && (
+                <div className="scroll-summary w-[85%] flex flex-col items-center text-center animate-[fadeIn_0.5s_ease-out]">
+                  <h3 className="text-2xl font-serif text-[#8c4a4a] mb-6 font-bold tracking-widest border-b-2 border-[#8c4a4a]/50 pb-3 px-6">
+                    全诗升华
+                  </h3>
+                  <p className="text-xl text-[#2d3c39] leading-loose font-serif">{currentPoem?.productConclusion}</p>
+                </div>
+              )}
+
+              {/* X键提示 */}
+              {narr?.phase === 'line' && (
+                <div className="absolute bottom-4 right-6 text-xs text-[#8d7561]/70 pointer-events-none">
+                  按 X 键逐步揭示
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* 重新输入按钮（悬浮在卷轴右上角外侧） */}
+        {!isIdle && (
+          <button
+            onClick={clearPoem}
+            className="scroll-reset absolute top-0 right-10 z-40 px-3 py-1.5 text-xs rounded-b-[8px] border border-t-0 border-[#cda982]/28 bg-[rgba(248,238,224,0.92)] text-[#6a523f] hover:bg-[rgba(243,231,214,0.98)] hover:text-[#4d392b] transition-colors shadow-[0_10px_20px_rgba(42,29,20,0.14)]"
+          >
+            重新输入
+          </button>
+        )}
+
+        {/* 右木轴 */}
+        <div
+          className="scroll-rod scroll-rod-right absolute inset-y-0 z-40 transition-[left] duration-1000 ease-[cubic-bezier(0.22,1,0.36,1)]"
+          style={{ left: `${rightRodLeft}px`, width: `${rodWidth}px` }}
+        >
+          <div className="scroll-rod-ink scroll-rod-ink-right" />
+          <div className="scroll-rod-collar scroll-rod-collar-right" />
+          <div className="scroll-rod-cap scroll-rod-cap-top">
+            <span className="scroll-rod-cap-tier scroll-rod-cap-tier-base" />
+            <span className="scroll-rod-cap-tier scroll-rod-cap-tier-mid" />
+            <span className="scroll-rod-cap-tier scroll-rod-cap-tier-neck" />
+            <span className="scroll-rod-cap-tier scroll-rod-cap-tier-finial" />
+          </div>
+          <div className="scroll-rod-cap scroll-rod-cap-bottom">
+            <span className="scroll-rod-cap-tier scroll-rod-cap-tier-base" />
+            <span className="scroll-rod-cap-tier scroll-rod-cap-tier-mid" />
+            <span className="scroll-rod-cap-tier scroll-rod-cap-tier-neck" />
+            <span className="scroll-rod-cap-tier scroll-rod-cap-tier-finial" />
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
