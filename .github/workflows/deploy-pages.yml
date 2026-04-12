@@ -17,10 +17,11 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    environment: github-pages
     env:
-      VITE_DASHSCOPE_APP_ID: ${{ vars.VITE_DASHSCOPE_APP_ID }}
-      VITE_DASHSCOPE_MODEL: ${{ vars.VITE_DASHSCOPE_MODEL }}
-      VITE_AI_PROXY_URL: ${{ vars.VITE_AI_PROXY_URL }}
+      VITE_DASHSCOPE_APP_ID: ${{ vars.VITE_DASHSCOPE_APP_ID || secrets.VITE_DASHSCOPE_APP_ID || '2506340' }}
+      VITE_DASHSCOPE_MODEL: ${{ vars.VITE_DASHSCOPE_MODEL || secrets.VITE_DASHSCOPE_MODEL || 'qwen-plus' }}
+      VITE_AI_PROXY_URL: ${{ vars.VITE_AI_PROXY_URL || secrets.VITE_AI_PROXY_URL }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
