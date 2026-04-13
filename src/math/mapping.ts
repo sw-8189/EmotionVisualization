@@ -1,4 +1,5 @@
 import { Complex } from './complex'
+import type { PoemData } from '../types/poem'
 
 
 export interface CanvasLayout {
@@ -7,25 +8,66 @@ export interface CanvasLayout {
   centerX: number
   centerY: number
   scale: number
+  xMin: number
+  xMax: number
+  yMin: number
+  yMax: number
 }
 
-/** 第一象限布局：原点在左下，x∈[0,12], y∈[0,10] */
-export function getLayout(width: number, height: number): CanvasLayout {
-  const MARGIN = 60
-  const H_DOMAIN = 12
-  const V_DOMAIN = 10
+/**
+ * 动态坐标布局：按当前诗句复数取值自动缩放，确保轨迹与坐标轴相对位置一致。
+ * 同时纳入原点，支持负情绪值展示。
+ */
+export function getLayout(width: number, height: number, poem?: PoemData): CanvasLayout {
+  const MARGIN_X = 78
+  const MARGIN_Y = 68
+
+  const aValues = poem ? poem.lines.map(l => l.complex.a) : [0, 12]
+  const bValues = poem ? poem.lines.map(l => l.complex.b) : [0, 10]
+
+  let xMin = Math.min(0, ...aValues)
+  let xMax = Math.max(0, ...aValues)
+  let yMin = Math.min(0, ...bValues)
+  let yMax = Math.max(0, ...bValues)
+
+  const minSpanX = 2
+  const minSpanY = 2
+  if (xMax - xMin < minSpanX) {
+    const c = (xMax + xMin) / 2
+    xMin = c - minSpanX / 2
+    xMax = c + minSpanX / 2
+  }
+  if (yMax - yMin < minSpanY) {
+    const c = (yMax + yMin) / 2
+    yMin = c - minSpanY / 2
+    yMax = c + minSpanY / 2
+  }
+
+  const padX = (xMax - xMin) * 0.28
+  const padY = (yMax - yMin) * 0.3
+  xMin -= padX
+  xMax += padX
+  yMin -= padY
+  yMax += padY
 
   const scale = Math.min(
-    (width - MARGIN * 2) / H_DOMAIN,
-    (height - MARGIN * 2) / V_DOMAIN
+    (width - MARGIN_X * 2) / (xMax - xMin),
+    (height - MARGIN_Y * 2) / (yMax - yMin)
   )
+
+  const centerX = MARGIN_X + (0 - xMin) * scale
+  const centerY = MARGIN_Y + yMax * scale
 
   return {
     width,
     height,
-    centerX: MARGIN,
-    centerY: height - MARGIN,
+    centerX,
+    centerY,
     scale,
+    xMin,
+    xMax,
+    yMin,
+    yMax,
   }
 }
 

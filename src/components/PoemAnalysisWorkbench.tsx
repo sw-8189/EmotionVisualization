@@ -4,6 +4,8 @@ import { SCENE_MAP, EMOTION_MAP } from '../constants/poemAnalysisMaps'
 import type { SceneLabel, EmotionLabel, TrajectoryType } from '../constants/poemAnalysisMaps'
 import { usePlayerStore } from '../store/playerStore'
 import { transformApiResultToDynamicPoem } from '../utils/transformPoemAnalysis'
+import { poemsMap } from '../data/poems'
+import type { PoemData } from '../types/poem'
 
 interface ApiLineResult {
   line_index: number
@@ -23,40 +25,67 @@ interface ApiResult {
   overall_summary?: string
 }
 
-function getScenePillStyle(label: SceneLabel): { className: string; dot: string } {
+function getScenePillStyle(label: string): { className: string; dot: string } {
   switch (label) {
     case '纯实景':
-      return { className: 'bg-[#f3eee6] text-[#5d4c3e] border-[#dacbb9]', dot: '#8a6246' }
+      return { className: 'bg-[#f6efe5] text-[#6e4b32] border-[#dfc7ad]', dot: '#9a6640' }
     case '实景主导':
-      return { className: 'bg-[#e9eeea] text-[#46574d] border-[#c9d2c7]', dot: '#5f705f' }
+      return { className: 'bg-[#ecefe7] text-[#4b5f4b] border-[#c8d3bf]', dot: '#5e7858' }
     case '虚实交织':
-      return { className: 'bg-[#f1ecf6] text-[#5d5075] border-[#d7cde4]', dot: '#786594' }
+      return { className: 'bg-[#f3edf8] text-[#644f80] border-[#d8c7eb]', dot: '#7f62a3' }
     case '联想主导':
-      return { className: 'bg-[#f7eee2] text-[#75523a] border-[#e2ccb0]', dot: '#9b6a43' }
+      return { className: 'bg-[#f8eddf] text-[#7d5438] border-[#e5c8a6]', dot: '#ab7246' }
     case '纯主观':
-      return { className: 'bg-[#f5e8e4] text-[#74493f] border-[#dfc4bc]', dot: '#9b5e4a' }
+      return { className: 'bg-[#f6e7e2] text-[#7a4740] border-[#e3c0b5]', dot: '#a85c4e' }
     default:
+      if (label.includes('月')) {
+        return { className: 'bg-[#f6f0df] text-[#7d6340] border-[#e5d2a7]', dot: '#c59a44' }
+      }
+      if (label.includes('城')) {
+        return { className: 'bg-[#ece8e2] text-[#6d5648] border-[#d7cabd]', dot: '#9a7d67' }
+      }
+      if (label.includes('云') || label.includes('雪山')) {
+        return { className: 'bg-[#e8eef6] text-[#4e617d] border-[#c8d6ea]', dot: '#7088ab' }
+      }
+      if (label.includes('黄沙') || label.includes('楼兰')) {
+        return { className: 'bg-[#f7eddc] text-[#8a643a] border-[#e6d0a8]', dot: '#c18a45' }
+      }
+      if (label.includes('山')) {
+        return { className: 'bg-[#efe9df] text-[#6c5a45] border-[#d9ccb8]', dot: '#9d7b58' }
+      }
       return { className: 'bg-[#f3eee7] text-[#5e5249] border-[#d9cec1]', dot: '#8d7a67' }
   }
 }
 
-function getEmotionPillStyle(label: EmotionLabel): { className: string; dot: string } {
+function getEmotionPillStyle(label: string): { className: string; dot: string } {
   switch (label) {
     case '极低沉':
-      return { className: 'bg-[#eceff3] text-[#404d63] border-[#d0d8e1]', dot: '#56657d' }
+      return { className: 'bg-[#eaf0f5] text-[#3d4d67] border-[#c7d5e6]', dot: '#4f6485' }
     case '低沉':
-      return { className: 'bg-[#eceff3] text-[#404d63] border-[#d0d8e1]', dot: '#5d7086' }
+      return { className: 'bg-[#eaf0f5] text-[#42536e] border-[#c7d5e6]', dot: '#5c7190' }
     case '沉静/克制':
-      return { className: 'bg-[#eef2ea] text-[#485645] border-[#cfd7c8]', dot: '#68755d' }
+      return { className: 'bg-[#edf3e8] text-[#4a5d45] border-[#c8d6bc]', dot: '#6a805d' }
     case '平稳/过渡':
-      return { className: 'bg-[#edf3e9] text-[#4f6147] border-[#cedac8]', dot: '#6a7d5e' }
+      return { className: 'bg-[#ecf4e7] text-[#526646] border-[#c6d9bd]', dot: '#6f875c' }
     case '回升/坚定':
-      return { className: 'bg-[#edf1f7] text-[#4b5972] border-[#d2dae8]', dot: '#697897' }
+      return { className: 'bg-[#ecf0f8] text-[#4b5d7a] border-[#c9d6ec]', dot: '#657fa8' }
     case '昂扬':
-      return { className: 'bg-[#f7ece0] text-[#7a5640] border-[#e1c8ad]', dot: '#b07a52' }
+      return { className: 'bg-[#f8ecde] text-[#83563a] border-[#e4c3a0]', dot: '#b77443' }
     case '顶峰':
-      return { className: 'bg-[#f5e7e2] text-[#7a4d45] border-[#dfc1b8]', dot: '#a46252' }
+      return { className: 'bg-[#f7e6df] text-[#82463f] border-[#e2b9ad]', dot: '#b4534a' }
     default:
+      if (label.includes('沉') || label.includes('落')) {
+        return { className: 'bg-[#e8eef5] text-[#445874] border-[#c9d7e7]', dot: '#5d7598' }
+      }
+      if (label.includes('回望') || label.includes('回升') || label.includes('回环')) {
+        return { className: 'bg-[#f1e8df] text-[#7c5842] border-[#decab6]', dot: '#ac7654' }
+      }
+      if (label.includes('蓄') || label.includes('抬') || label.includes('坚')) {
+        return { className: 'bg-[#e8f1e8] text-[#4f6a53] border-[#c5d9c7]', dot: '#6a8d6d' }
+      }
+      if (label.includes('顶')) {
+        return { className: 'bg-[#f6e4dd] text-[#874841] border-[#e4bbb0]', dot: '#ba564c' }
+      }
       return { className: 'bg-[#f3eee7] text-[#5e5249] border-[#d9cec1]', dot: '#8d7a67' }
   }
 }
@@ -115,6 +144,25 @@ const PROMPT_TEMPLATE = `【角色】
 3. lines 长度为 4，每项必须包含:
 line_index,text,scene_label,emotion_label,keywords,reason,needs_review
 4. keywords 数量为 1~3，reason 不超过 30 字`
+
+function getLineIndexTone(lineIndex: number, isActive: boolean): string {
+  const tones = [
+    isActive
+      ? 'bg-[#ead3c6] text-[#8c533d] border-[#d6a88b] shadow-[0_8px_18px_rgba(140,83,61,0.18)]'
+      : 'bg-[#f4e5dc] text-[#a06249] border-[#e3c0ad]',
+    isActive
+      ? 'bg-[#dce9de] text-[#4f7558] border-[#aec8b4] shadow-[0_8px_18px_rgba(79,117,88,0.16)]'
+      : 'bg-[#e8f1e7] text-[#63806a] border-[#c6d8c9]',
+    isActive
+      ? 'bg-[#dce3f1] text-[#4f658a] border-[#b3c1dd] shadow-[0_8px_18px_rgba(79,101,138,0.16)]'
+      : 'bg-[#e8eef8] text-[#667ea8] border-[#c8d3ea]',
+    isActive
+      ? 'bg-[#efe2c9] text-[#8a6840] border-[#d9bf8f] shadow-[0_8px_18px_rgba(138,104,64,0.16)]'
+      : 'bg-[#f7eedf] text-[#a17a45] border-[#e7d2af]',
+  ]
+
+  return tones[(Math.max(1, lineIndex) - 1) % tones.length]
+}
 
 function splitPoemLines(text: string): string[] {
   return text
@@ -195,8 +243,14 @@ export function PoemAnalysisWorkbench() {
   const [loading, setLoading] = useState(false)
   const [expanded, setExpanded] = useState<number | null>(null)
   const [activeLine, setActiveLine] = useState<number>(1)
+  const [selectedSample, setSelectedSample] = useState<'shitoucheng' | 'congjunxing' | null>(null)
   const loadPoemAndPlay = usePlayerStore(s => s.loadPoemAndPlay)
   const clearPoem = usePlayerStore(s => s.clearPoem)
+
+  const sampleTrajectoryMap: Record<'shitoucheng' | 'congjunxing', TrajectoryType> = {
+    shitoucheng: '回环型',
+    congjunxing: '上扬型',
+  }
 
   function getValidProxyUrl(raw: string): string | null {
     const value = raw.trim()
@@ -220,132 +274,42 @@ export function PoemAnalysisWorkbench() {
     setError('')
     setExpanded(null)
     setActiveLine(1)
+    setSelectedSample(null)
     clearPoem()
   }
 
-  function loadMockData() {
-    const mockPoem: import('../types/poem').PoemData = {
-      id: 'mock-shitoucheng',
-      title: '石头城',
-      author: '刘禹锡',
-      dynasty: '唐',
-      lines: [
-        {
-          id: 'stc-1',
-          text: '山围故国周遭在，',
-          duration: 9,
-          complex: { a: 9, b: 7.5 },
-          studentSummary: '群山为诗人眼前所见之实景，立足当下，全为实景，无虚写。山河依旧的厚重感奠定全诗基调，情感沉稳庄重。',
-          reasonScene: '群山为诗人眼前所见之实景，立足当下，全为实景，无虚写。',
-          reasonEmotion: '山河依旧的厚重感奠定全诗基调，情感沉稳庄重。',
-          emotionLabel: '回望',
-          sceneLabel: '眼前实景',
-          pointLabel: '轨迹起点',
-          realTokens: ['山', '故国'],
-          realLabel: '',
-          realExplanation: '最右侧',
-          imagTokens: ['周遭在'],
-          imagLabel: '',
-          imagExplanation: '靠近中间',
-          synthesis: '',
-          semanticSummary: '自然载体与历史投影交织，形成时空张力。',
-          teachingNarration: '第一句"山围故国周遭在"，环绕旧都的群山是眼前实景，落在横轴最右侧；诗句带着厚重的历史感，情绪落在纵轴中上位置，这是轨迹的起点。',
-        },
-        {
-          id: 'stc-2',
-          text: '潮打空城寂寞回。',
-          duration: 11,
-          complex: { a: 5.5, b: 1 },
-          studentSummary: '潮水拍岸是实景，但触发对六朝繁华消逝的联想，虚实结合，由实入虚，虚意初显。空城与往昔盛景对比，今昔落差引发极致落寞。',
-          reasonScene: '潮水拍岸是实景，但触发对六朝繁华消逝的联想，虚实结合，由实入虚，虚意初显。',
-          reasonEmotion: '空城与往昔盛景对比，今昔落差引发极致落寞。',
-          emotionLabel: '沉落',
-          sceneLabel: '虚实交织',
-          pointLabel: '坠入低谷',
-          realTokens: ['潮打', '空城'],
-          realLabel: '',
-          realExplanation: '向左移',
-          imagTokens: ['寂寞回'],
-          imagLabel: '',
-          imagExplanation: '最底端',
-          synthesis: '',
-          semanticSummary: '历史对照下情绪急剧下沉，形成情感低谷。',
-          teachingNarration: '第二句"潮打空城寂寞回"，潮水是眼前实景，可诗人由空城想到逝去的繁华，横轴随之左移；同时情绪骤然跌落，纵轴大幅向下，轨迹直接坠入低谷。',
-        },
-        {
-          id: 'stc-3',
-          text: '淮水东边旧时月，',
-          duration: 10,
-          complex: { a: 4.5, b: 6 },
-          studentSummary: '"旧时月"将眼前实景月色与千年历史绑定，虚实结合中虚景主导，历史感浓重。从"空落"转为对兴衰的沉郁感慨。',
-          reasonScene: '"旧时月"将眼前实景月色与千年历史绑定，虚实结合中虚景主导，历史感浓重。',
-          reasonEmotion: '从"空落"转为对兴衰的沉郁感慨。',
-          emotionLabel: '回升',
-          sceneLabel: '历史回忆',
-          pointLabel: '缓缓升腾',
-          realTokens: ['淮水', '月'],
-          realLabel: '',
-          realExplanation: '继续往左移',
-          imagTokens: ['旧时'],
-          imagLabel: '',
-          imagExplanation: '向上回升',
-          synthesis: '',
-          semanticSummary: '自然恒常与人文记忆并置，情感开始回升。',
-          teachingNarration: '第三句"淮水东边旧时月"，月亮是眼前实景，可"旧时月"藏着对六朝盛景的回忆，虚实各占一半，落在横轴中心；视线随诗人抬向天边，情绪从低谷缓缓升腾，纵轴向上抬升，轨迹走出一道向上的弧线。',
-        },
-        {
-          id: 'stc-4',
-          text: '夜深还过女墙来。',
-          duration: 14,
-          complex: { a: 8, b: 8 },
-          studentSummary: '月光越墙为眼前实景，虚实结合中全为实写，呼应首句群山，形成闭环。以景结情，将感慨凝为画面，情绪落回沉重但余韵悠长。',
-          reasonScene: '月光越墙为眼前实景，全为实写，呼应首句群山，形成闭环。',
-          reasonEmotion: '以景结情，将感慨凝为画面，情绪落回沉重但余韵悠长。',
-          emotionLabel: '回环',
-          sceneLabel: '虚实交织',
-          pointLabel: '回环收束',
-          realTokens: ['女墙'],
-          realLabel: '',
-          realExplanation: '回到最右侧',
-          imagTokens: ['夜深', '还过'],
-          imagLabel: '',
-          imagExplanation: '接近起点',
-          synthesis: '',
-          semanticSummary: '历史循环感主导，轨迹形成回环。',
-          teachingNarration: '第四句"夜深还过女墙来"，月光越墙是眼前实景，可诗人看着不变的山水、成空的繁华，情绪落回开篇的沉重，纵轴回到与起点几乎齐平的位置。',
-        },
-      ],
-      product: { a: 0, b: 0 },
-      productFormula: '',
-      productNarration: '',
-      productConclusion: '刘禹锡的回环轨迹，是藏着家国牵挂的历史目光，以史为鉴，向内收敛。',
-    }
-
-    // Populate analysis panel — bypass validateApiResult so project-2 labels display as-is
-    const mockResult: ApiResult = {
-      title: '石头城',
-      author: '刘禹锡',
-      trajectory_type: '回环型',
-      overall_summary: mockPoem.productConclusion,
-      lines: mockPoem.lines.map((l, i) => ({
+  function buildResultFromPoem(poem: PoemData, trajectoryType: TrajectoryType): ApiResult {
+    return {
+      title: poem.title,
+      author: poem.author,
+      trajectory_type: trajectoryType,
+      overall_summary: poem.productConclusion,
+      lines: poem.lines.map((line, i) => ({
         line_index: i + 1,
-        text: l.text,
-        scene_label: l.sceneLabel as import('../constants/poemAnalysisMaps').SceneLabel,
-        emotion_label: l.emotionLabel as import('../constants/poemAnalysisMaps').EmotionLabel,
-        keywords: l.realTokens,
-        reason: l.studentSummary,
+        text: line.text,
+        scene_label: line.sceneLabel as SceneLabel,
+        emotion_label: line.emotionLabel as EmotionLabel,
+        keywords: line.realTokens,
+        reason: line.studentSummary,
         needs_review: false,
       })),
     }
+  }
+
+  function loadSamplePoem(id: 'shitoucheng' | 'congjunxing') {
+    const poem = poemsMap[id]
+    const trajectoryType = sampleTrajectoryMap[id]
+    const mockResult = buildResultFromPoem(poem, trajectoryType)
     setTitle(mockResult.title)
     setAuthor(mockResult.author)
     setText(mockResult.lines.map(l => l.text).join('\n'))
     setResult(mockResult)
-    setExpanded(1)
+    setExpanded(null)
     setActiveLine(1)
-    loadPoemAndPlay(mockPoem, {
-      trajectoryType: '回环型',
-      overallSummary: mockPoem.productConclusion,
+    setSelectedSample(id)
+    loadPoemAndPlay(poem, {
+      trajectoryType,
+      overallSummary: poem.productConclusion,
       raw: mockResult,
     })
   }
@@ -362,6 +326,7 @@ export function PoemAnalysisWorkbench() {
     setResult(null)
     setExpanded(null)
     setActiveLine(1)
+    setSelectedSample(null)
 
     const lines = splitPoemLines(text)
     if (!title.trim() || !author.trim()) {
@@ -423,7 +388,7 @@ ${text}`
         parsed = await tryOnce('你的输出包含非法标签或字段缺失，请严格按枚举与JSON结构重新输出。')
       }
       setResult(parsed)
-      setExpanded(1)
+      setExpanded(null)
       setActiveLine(1)
 
       // 驱动播放器：将 AI 结果转换为 PoemData 并自动开始播放
@@ -442,7 +407,7 @@ ${text}`
 
   return (
     <section
-      className="analysis-workbench relative min-h-screen w-full p-4 md:p-8"
+      className="analysis-workbench relative min-h-screen md:h-[100dvh] w-full p-2 md:p-3 md:overflow-hidden"
       style={{
         backgroundImage: `linear-gradient(115deg, rgba(18,17,15,0.44), rgba(58,45,31,0.18) 38%, rgba(245,239,229,0.12) 100%), url(${bgImage})`,
         backgroundSize: 'cover',
@@ -454,18 +419,18 @@ ${text}`
         <div className="absolute inset-x-0 top-0 h-24 bg-[linear-gradient(180deg,rgba(255,248,239,0.14),rgba(255,248,239,0))]" />
       </div>
 
-      <div className="relative mx-auto max-w-[1460px]">
-        <div className="workbench-hero mist-panel mb-4 md:p-8 p-6 md:mb-6 transition-transform duration-300 hover:-translate-y-[1px]">
-          <h2 className="poem-display text-[28px] md:text-[38px] leading-[1.28] text-[var(--ink-main)] font-semibold tracking-[0.04em]">
+      <div className="relative mx-auto max-w-[1460px] md:h-full flex flex-col">
+        <div className="workbench-hero mist-panel mb-2 md:p-4 p-4 md:mb-3 transition-transform duration-300 hover:-translate-y-[1px]">
+          <h2 className="poem-display text-[22px] md:text-[30px] leading-[1.2] text-[var(--ink-main)] font-semibold tracking-[0.03em]">
             古诗情绪轨迹 AI 分析工作台
           </h2>
-          <p className="text-[15px] md:text-[17px] leading-8 text-[var(--ink-soft)] mt-4 max-w-[1100px]">
+          <p className="text-[13px] md:text-[15px] leading-6 text-[var(--ink-soft)] mt-2 max-w-[1100px]">
             本平台生成的分析为AI辅助参考，输入四句古诗，调用阿里百炼模型进行结构化标注。旨在帮助同学们打开思路、启发讨论，不代表唯一正确答案。欢迎你和老师一起探讨、修正。
           </p>
         </div>
 
-        <div className="grid grid-cols-1 xl:grid-cols-[1fr_1.25fr] gap-4 md:gap-6">
-          <div className="workbench-card workbench-input-panel mist-panel p-6 md:p-8 transition-all duration-300 hover:-translate-y-[1px] hover:shadow-[0_22px_54px_rgba(42,31,23,0.18)]">
+        <div className="grid grid-cols-1 xl:grid-cols-[1fr_1.25fr] xl:items-stretch gap-2 md:gap-3 md:flex-1 md:min-h-0">
+          <div className="workbench-card workbench-input-panel mist-panel p-4 md:p-5 transition-all duration-300 hover:-translate-y-[1px] hover:shadow-[0_22px_54px_rgba(42,31,23,0.18)] md:min-h-0 md:max-h-[calc(100dvh-220px)] md:overflow-y-auto xl:h-full">
             <div className="flex items-center justify-between gap-3">
               <div className="workbench-section-title text-[18px] md:text-[20px] text-[#25413c] font-semibold">输入诗歌信息</div>
               <div className="flex items-center gap-2">
@@ -488,7 +453,7 @@ ${text}`
                   value={title}
                   onChange={e => setTitle(e.target.value)}
                   placeholder="请输入诗歌标题"
-                  className="field-shell mt-2 w-full rounded-[10px] px-4 py-3 text-[16px] md:text-[17px] text-[var(--ink-main)] outline-none transition-all duration-200 focus:ring-2 focus:ring-[rgba(138,98,70,0.28)] focus:shadow-[0_14px_30px_rgba(42,31,23,0.12)]"
+                  className="field-shell mt-2 w-full rounded-[10px] px-4 py-2.5 text-[15px] md:text-[16px] text-[var(--ink-main)] outline-none transition-all duration-200 focus:ring-2 focus:ring-[rgba(138,98,70,0.28)] focus:shadow-[0_14px_30px_rgba(42,31,23,0.12)]"
                 />
               </label>
               <label className="field-label text-[16px] md:text-[17px] text-[#2d4742]">
@@ -497,76 +462,88 @@ ${text}`
                   value={author}
                   onChange={e => setAuthor(e.target.value)}
                   placeholder="请输入作者姓名"
-                  className="field-shell mt-2 w-full rounded-[10px] px-4 py-3 text-[16px] md:text-[17px] text-[var(--ink-main)] outline-none transition-all duration-200 focus:ring-2 focus:ring-[rgba(138,98,70,0.28)] focus:shadow-[0_14px_30px_rgba(42,31,23,0.12)]"
+                  className="field-shell mt-2 w-full rounded-[10px] px-4 py-2.5 text-[15px] md:text-[16px] text-[var(--ink-main)] outline-none transition-all duration-200 focus:ring-2 focus:ring-[rgba(138,98,70,0.28)] focus:shadow-[0_14px_30px_rgba(42,31,23,0.12)]"
                 />
               </label>
             </div>
 
-            <label className="field-label block mt-5 text-[16px] md:text-[17px] text-[#2d4742]">
+            <label className="field-label block mt-4 text-[16px] md:text-[17px] text-[#2d4742]">
               全文（仅支持四句）
               <textarea
                 value={text}
                 onChange={e => setText(e.target.value)}
-                rows={9}
+                rows={6}
                 placeholder="请输入四句古诗，支持逗号、句号或换行分隔。"
-                className="field-shell mt-2 w-full rounded-[10px] px-4 py-3.5 text-[16px] md:text-[17px] leading-8 text-[var(--ink-main)] outline-none transition-all duration-200 focus:ring-2 focus:ring-[rgba(138,98,70,0.28)] focus:shadow-[0_14px_30px_rgba(42,31,23,0.12)]"
+                className="field-shell mt-2 w-full rounded-[10px] px-4 py-3 text-[15px] md:text-[16px] leading-7 text-[var(--ink-main)] outline-none transition-all duration-200 focus:ring-2 focus:ring-[rgba(138,98,70,0.28)] focus:shadow-[0_14px_30px_rgba(42,31,23,0.12)]"
               />
             </label>
 
-            <div className="mt-6 flex items-center gap-3 flex-wrap">
+            <div className="mt-4 flex items-center gap-2.5 flex-wrap">
               <button
                 type="button"
                 onClick={analyzePoem}
                 disabled={loading}
-                className="primary-action poem-display rounded-[10px] bg-[#7f5b42] text-[#fff8f1] text-[18px] md:text-[20px] tracking-[0.08em] px-7 py-3.5 hover:bg-[#6e4e38] disabled:opacity-60 shadow-[0_18px_36px_rgba(54,38,28,0.22)] transition-all duration-200 hover:-translate-y-[1px] active:translate-y-0"
+                className="primary-action poem-display rounded-[10px] bg-[#7f5b42] text-[#fff8f1] text-[16px] md:text-[18px] tracking-[0.06em] px-6 py-3 hover:bg-[#6e4e38] disabled:opacity-60 shadow-[0_18px_36px_rgba(54,38,28,0.22)] transition-all duration-200 hover:-translate-y-[1px] active:translate-y-0"
               >
                 {loading ? '分析中...' : '开始分析'}
               </button>
-              <button
-                type="button"
-                onClick={loadMockData}
-                disabled={loading}
-                className="secondary-action rounded-[10px] border border-[rgba(136,109,82,0.2)] bg-[rgba(255,250,244,0.82)] text-[#6e5747] text-[15px] md:text-[17px] tracking-[0.02em] px-5 py-3.5 hover:bg-[rgba(246,238,229,0.96)] disabled:opacity-60 shadow-[0_10px_22px_rgba(42,31,23,0.1)] transition-all duration-200 hover:-translate-y-[1px] active:translate-y-0"
-              >
-                ✦ 加载示例数据
-              </button>
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-[13px] text-[#6e5747]">示例</span>
+                <button
+                  type="button"
+                  onClick={() => loadSamplePoem('shitoucheng')}
+                  disabled={loading}
+                  className={`secondary-action rounded-[10px] border text-[14px] md:text-[15px] tracking-[0.02em] px-4 py-2.5 disabled:opacity-60 shadow-[0_10px_22px_rgba(42,31,23,0.1)] transition-all duration-200 hover:-translate-y-[1px] active:translate-y-0 ${selectedSample === 'shitoucheng' ? 'border-[#9d7659] bg-[rgba(238,226,212,0.95)] text-[#5b402f]' : 'border-[rgba(136,109,82,0.2)] bg-[rgba(255,250,244,0.82)] text-[#6e5747] hover:bg-[rgba(246,238,229,0.96)]'}`}
+                >
+                  石头城
+                </button>
+                <button
+                  type="button"
+                  onClick={() => loadSamplePoem('congjunxing')}
+                  disabled={loading}
+                  className={`secondary-action rounded-[10px] border text-[14px] md:text-[15px] tracking-[0.02em] px-4 py-2.5 disabled:opacity-60 shadow-[0_10px_22px_rgba(42,31,23,0.1)] transition-all duration-200 hover:-translate-y-[1px] active:translate-y-0 ${selectedSample === 'congjunxing' ? 'border-[#9d7659] bg-[rgba(238,226,212,0.95)] text-[#5b402f]' : 'border-[rgba(136,109,82,0.2)] bg-[rgba(255,250,244,0.82)] text-[#6e5747] hover:bg-[rgba(246,238,229,0.96)]'}`}
+                >
+                  从军行
+                </button>
+              </div>
             </div>
 
             {error && <div className="feedback-error mt-4 rounded-[10px] bg-[#f7ebe7] border border-[#e2c8bd] text-[#8b5646] px-4 py-3 text-[14px]">{error}</div>}
           </div>
 
-          <div className="workbench-card workbench-result-panel mist-panel p-6 md:p-8 transition-all duration-300 hover:-translate-y-[1px] hover:shadow-[0_22px_54px_rgba(42,31,23,0.18)]">
-            <div className="flex items-center justify-between gap-3 mb-4">
-              <div className="workbench-section-title text-[20px] md:text-[22px] text-[#23413b] font-semibold">格式化分析结果</div>
+          <div className="workbench-card workbench-result-panel mist-panel p-3.5 md:p-4 transition-all duration-300 hover:-translate-y-[1px] hover:shadow-[0_22px_54px_rgba(42,31,23,0.18)] md:min-h-0 md:max-h-[calc(100dvh-220px)] md:overflow-y-auto xl:h-full">
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <div className="workbench-section-title text-[18px] md:text-[20px] text-[#1f3b36] font-bold tracking-[0.06em]">格式化分析结果</div>
               <div className="flex items-center gap-2">
                 {trajectoryHint && (
-                  <div className="meta-pill trajectory-pill text-[12px] md:text-[13px] text-[var(--ink-soft)] bg-[rgba(255,250,244,0.7)] border border-[rgba(136,109,82,0.18)] rounded-full px-3 py-1">
-                    走势：{trajectoryHint.type}
+                  <div className="meta-pill trajectory-pill text-[12px] md:text-[13px] text-[#5f4a38] bg-[rgba(255,250,244,0.76)] border border-[rgba(136,109,82,0.24)] rounded-full px-3 py-1 font-semibold">
+                    走势：<span className="text-[#7a4f34] font-bold">{trajectoryHint.type}</span>
                   </div>
                 )}
               </div>
             </div>
 
             {result ? (
-              <div className="space-y-4 fade-in">
-                <div className="summary-sheet parchment-panel p-5">
-                  <div className="flex flex-wrap items-center gap-3">
-                    <div className="text-[18px] md:text-[20px] text-[#1f3b36] font-semibold">{result.title}</div>
-                    <div className="text-[14px] md:text-[15px] text-[#5c7a73]">· {result.author}</div>
-                    <span className="summary-badge ml-auto text-[13px] md:text-[14px] text-[#6d5846] bg-[rgba(255,248,240,0.88)] border border-[rgba(136,109,82,0.16)] rounded-full px-3 py-1.5">
-                      轨迹类型：{result.trajectory_type}
+              <div className="space-y-3 fade-in">
+                <div className="summary-sheet parchment-panel p-4">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="text-[17px] md:text-[19px] text-[#1f3b36] font-bold">{result.title}</div>
+                    <div className="text-[13px] md:text-[14px] text-[#5c7a73] font-medium">· {result.author}</div>
+                    <span className="summary-badge ml-auto text-[12px] md:text-[13px] text-[#6d5846] bg-[rgba(255,248,240,0.88)] border border-[rgba(136,109,82,0.16)] rounded-full px-2.5 py-1 font-semibold">
+                      轨迹类型：<span className="text-[#7a4f34] font-bold">{result.trajectory_type}</span>
                     </span>
                   </div>
-                  <div className="text-[15px] md:text-[16px] leading-7 text-[#45635d] mt-3">
+                  <div className="text-[14px] md:text-[15px] leading-6 text-[#45635d] mt-2 line-clamp-2">
                     {result.overall_summary}
                   </div>
                 </div>
 
-                <div className="result-section-title text-[16px] md:text-[17px] text-[#274640] font-semibold">逐句结构化标注</div>
-                <div className="grid grid-cols-1 gap-3">
+                <div className="result-section-title text-[16px] md:text-[17px] text-[#23413b] font-bold tracking-[0.04em]">逐句结构化标注</div>
+                <div className="grid grid-cols-1 gap-2">
                   {result.lines.map(line => {
                     const isOpen = expanded === line.line_index
                     const isActive = activeLine === line.line_index
+                    const lineIndexTone = getLineIndexTone(line.line_index, isActive)
                     return (
                       <button
                         key={line.line_index}
@@ -577,24 +554,26 @@ ${text}`
                           setExpanded(prev => (prev === line.line_index ? null : line.line_index))
                           setActiveLine(line.line_index)
                         }}
-                        className={`analysis-line-card text-left rounded-[10px] border border-[rgba(136,109,82,0.18)] bg-[linear-gradient(180deg,rgba(251,247,239,0.92),rgba(245,237,227,0.82))] px-5 py-4 shadow-[0_14px_30px_rgba(42,31,23,0.10)] transition-all duration-300 hover:-translate-y-[1px] hover:shadow-[0_18px_36px_rgba(42,31,23,0.14)] ${isOpen ? 'ring-2 ring-[rgba(138,98,70,0.24)]' : ''} ${isActive ? 'ring-2 ring-[rgba(116,96,74,0.28)] shadow-[0_18px_38px_rgba(72,52,37,0.18)]' : ''}`}
+                        className={`analysis-line-card text-left rounded-[10px] border border-[rgba(136,109,82,0.18)] bg-[linear-gradient(180deg,rgba(251,247,239,0.92),rgba(245,237,227,0.82))] px-4 py-3 shadow-[0_10px_22px_rgba(42,31,23,0.10)] transition-all duration-300 hover:-translate-y-[1px] hover:shadow-[0_14px_28px_rgba(42,31,23,0.14)] ${isOpen ? 'ring-2 ring-[rgba(138,98,70,0.24)]' : ''} ${isActive ? 'ring-2 ring-[rgba(116,96,74,0.28)] shadow-[0_14px_28px_rgba(72,52,37,0.18)]' : ''}`}
                       >
                         <div className="flex items-start gap-3">
-                          <div className={`analysis-index mt-0.5 h-8 w-8 rounded-[8px] border text-[#6b513d] flex items-center justify-center font-semibold transition-colors ${isActive ? 'bg-[#ede6dc] border-[#d9c4ad]' : 'bg-[#f5ede2] border-[#e2d3c0]'}`}>
+                          <div className={`analysis-index mt-0.5 h-7 w-7 rounded-[8px] border flex items-center justify-center font-semibold text-[13px] transition-all ${lineIndexTone}`}>
                             {line.line_index}
                           </div>
                           <div className="flex-1 min-w-0">
-                            <div className="text-[16px] md:text-[17px] leading-7 text-[#1f3b36] font-medium">
-                              {line.text}
-                            </div>
-                            <div className="flex flex-wrap items-center gap-2.5 mt-3">
-                              <Pill kind="scene" label={line.scene_label} />
-                              <Pill kind="emotion" label={line.emotion_label} />
-                              {line.needs_review && (
-                                <span className="inline-flex items-center rounded-full border border-[#e1c7bc] bg-[#f7ebe7] px-3 py-1.5 text-[14px] text-[#8b5646] font-semibold">
-                                  建议复核
-                                </span>
-                              )}
+                            <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-2.5">
+                              <div className="text-[15px] md:text-[16px] leading-6 text-[#1f3b36] font-semibold md:pr-2">
+                                {line.text}
+                              </div>
+                              <div className="flex flex-wrap items-center gap-1.5 md:justify-end md:max-w-[55%]">
+                                <Pill kind="scene" label={line.scene_label} />
+                                <Pill kind="emotion" label={line.emotion_label} />
+                                {line.needs_review && (
+                                  <span className="inline-flex items-center rounded-full border border-[#e1c7bc] bg-[#f7ebe7] px-3 py-1.5 text-[14px] text-[#8b5646] font-semibold">
+                                    建议复核
+                                  </span>
+                                )}
+                              </div>
                             </div>
                           </div>
                           <div className="analysis-toggle text-[#5b7a73] text-[14px] md:text-[15px] mt-1">
@@ -603,17 +582,17 @@ ${text}`
                         </div>
 
                         <div
-                          className={`grid grid-cols-1 md:grid-cols-2 gap-3 mt-4 overflow-hidden transition-all duration-200 ${isOpen ? 'max-h-[420px] opacity-100' : 'max-h-0 opacity-0'}`}
+                          className={`grid grid-cols-1 md:grid-cols-2 gap-2.5 mt-3 overflow-hidden transition-all duration-200 ${isOpen ? 'max-h-[280px] opacity-100' : 'max-h-0 opacity-0'}`}
                         >
                           <div className="analysis-detail-card rounded-[10px] border border-[rgba(136,109,82,0.16)] bg-[rgba(255,249,243,0.84)] px-4 py-3">
-                            <div className="text-[13px] text-[#5a776f]">关键词</div>
-                            <div className="text-[16px] md:text-[17px] text-[#25413c] font-semibold mt-1">
+                            <div className="text-[13px] text-[#4f6b64] font-semibold tracking-[0.03em]">关键词</div>
+                            <div className="text-[16px] md:text-[17px] text-[#23413b] font-bold mt-1">
                               {line.keywords.join('、') || '无'}
                             </div>
                           </div>
                           <div className="analysis-detail-card rounded-[10px] border border-[rgba(136,109,82,0.16)] bg-[rgba(255,249,243,0.84)] px-4 py-3">
-                            <div className="text-[13px] text-[#5a776f]">判断理由</div>
-                            <div className="text-[15px] md:text-[16px] text-[#25413c] leading-7 mt-1">
+                            <div className="text-[13px] text-[#4f6b64] font-semibold tracking-[0.03em]">判断理由</div>
+                            <div className="text-[15px] md:text-[16px] text-[#25413c] leading-7 mt-1 font-medium">
                               {line.reason || '未返回'}
                             </div>
                           </div>

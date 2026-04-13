@@ -115,33 +115,63 @@ function quadraticCurve(
 }
 
 // ---- Axes ----
-export function drawAxes(ctx: CanvasRenderingContext2D, width: number, height: number, opacity: number) {
-  const layout = getLayout(width, height)
-  const { centerX, centerY, scale } = layout
+export function drawAxes(ctx: CanvasRenderingContext2D, width: number, height: number, opacity: number, poem: PoemData) {
+  const layout = getLayout(width, height, poem)
+  const { centerX, centerY, scale, xMin, xMax, yMin, yMax } = layout
   ctx.save(); ctx.globalAlpha = opacity
 
   const axisColor = '#4b5550'
   ctx.strokeStyle = axisColor; ctx.lineWidth = 1.2
 
   const ar = 7
-  const xMax = centerX + 12 * scale
-  const yMin = centerY - 10 * scale
+  const xAxisStart = centerX + xMin * scale
+  const xAxisEnd = centerX + xMax * scale
+  const yAxisStart = centerY - yMin * scale
+  const yAxisEnd = centerY - yMax * scale
 
-  ctx.beginPath(); ctx.moveTo(centerX, centerY); ctx.lineTo(xMax, centerY); ctx.stroke()
-  ctx.beginPath(); ctx.moveTo(centerX, centerY); ctx.lineTo(centerX, yMin); ctx.stroke()
+  ctx.beginPath(); ctx.moveTo(xAxisStart, centerY); ctx.lineTo(xAxisEnd, centerY); ctx.stroke()
+  ctx.beginPath(); ctx.moveTo(centerX, yAxisStart); ctx.lineTo(centerX, yAxisEnd); ctx.stroke()
+
+  const tickColor = '#7d877f'
+  const labelColor = '#66716a'
+  const tickLen = 4
+  const majorTicks = [0, 0.5, 1]
+
+  ctx.strokeStyle = tickColor
+  ctx.lineWidth = 1
+  ctx.fillStyle = labelColor
+  ctx.font = "11px 'Noto Sans SC', sans-serif"
+
+  for (const v of majorTicks) {
+    const x = centerX + v * scale
+    if (x >= xAxisStart - 0.5 && x <= xAxisEnd + 0.5) {
+      ctx.beginPath(); ctx.moveTo(x, centerY - tickLen); ctx.lineTo(x, centerY + tickLen); ctx.stroke()
+      ctx.textAlign = 'center'
+      ctx.fillText(v.toFixed(v === 0 ? 0 : 1), x, centerY + 16)
+    }
+
+    const y = centerY - v * scale
+    if (y >= yAxisEnd - 0.5 && y <= yAxisStart + 0.5) {
+      ctx.beginPath(); ctx.moveTo(centerX - tickLen, y); ctx.lineTo(centerX + tickLen, y); ctx.stroke()
+      if (v !== 0) {
+        ctx.textAlign = 'right'
+        ctx.fillText(v.toFixed(1), centerX - 8, y + 4)
+      }
+    }
+  }
 
   ctx.beginPath()
-  ctx.moveTo(xMax, centerY); ctx.lineTo(xMax - ar, centerY - ar * 0.5); ctx.lineTo(xMax - ar, centerY + ar * 0.5)
+  ctx.moveTo(xAxisEnd, centerY); ctx.lineTo(xAxisEnd - ar, centerY - ar * 0.5); ctx.lineTo(xAxisEnd - ar, centerY + ar * 0.5)
   ctx.closePath(); ctx.fillStyle = axisColor; ctx.fill()
 
   ctx.beginPath()
-  ctx.moveTo(centerX, yMin); ctx.lineTo(centerX - ar * 0.5, yMin + ar); ctx.lineTo(centerX + ar * 0.5, yMin + ar)
+  ctx.moveTo(centerX, yAxisEnd); ctx.lineTo(centerX - ar * 0.5, yAxisEnd + ar); ctx.lineTo(centerX + ar * 0.5, yAxisEnd + ar)
   ctx.closePath(); ctx.fill()
 
   ctx.font = "14px 'Noto Serif SC', serif"
   ctx.fillStyle = axisColor
-  ctx.textAlign = 'left'; ctx.fillText('眼前景物', xMax - 60, centerY - 8)
-  ctx.textAlign = 'center'; ctx.fillText('内心情绪', centerX + 40, yMin + 16)
+  ctx.textAlign = 'left'; ctx.fillText('眼前景物', xAxisEnd - 64, centerY - 8)
+  ctx.textAlign = 'center'; ctx.fillText('内心情绪', centerX + 40, yAxisEnd + 16)
   ctx.textAlign = 'right'; ctx.fillText('原点', centerX - 6, centerY + 15)
 
   ctx.restore()
@@ -207,14 +237,12 @@ export function renderFrame(
   poetImage?: HTMLImageElement | null
 ) {
   ctx.clearRect(0, 0, width, height)
-  ctx.fillStyle = '#f2eadd'
-  ctx.fillRect(0, 0, width, height)
 
   const { axisOpacity, settledCount, activeLineIdx, subStep, dotPos, lineProgress, moveProgress, stepElapsed } = state
-  const layout = getLayout(width, height)
+  const layout = getLayout(width, height, poem)
   const author = poem.author
 
-  if (axisOpacity > 0) drawAxes(ctx, width, height, axisOpacity)
+  if (axisOpacity > 0) drawAxes(ctx, width, height, axisOpacity, poem)
 
   // Intro & first-line lead-in: avatar at origin
   const isIntroPhase = settledCount === 0 && activeLineIdx < 0
