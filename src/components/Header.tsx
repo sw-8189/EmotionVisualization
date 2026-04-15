@@ -17,10 +17,16 @@ export function Header() {
           <span className="text-[#edf5f2] text-sm font-bold" style={{ fontFamily: 'serif' }}>诗</span>
         </div>
         <div className="min-w-0">
-          <div className="text-sm md:text-base font-semibold text-[#2d3c39] leading-tight truncate tracking-[0.02em]">
+          <div
+            className="text-base md:text-lg font-bold text-[#2d3c39] leading-tight truncate tracking-[0.06em]"
+            style={{ fontFamily: "'SimSun', '宋体', 'STSong', 'Songti SC', 'Noto Serif SC', serif" }}
+          >
             古诗情绪轨迹分析平台
           </div>
-          <div className="text-[10px] md:text-xs text-[#617670] leading-tight tracking-wide truncate">
+          <div
+            className="text-[11px] md:text-xs text-[#617670] leading-tight tracking-wide truncate"
+            style={{ fontFamily: "'SimSun', '宋体', 'STSong', 'Songti SC', 'Noto Serif SC', serif" }}
+          >
             {subtitle}
           </div>
         </div>

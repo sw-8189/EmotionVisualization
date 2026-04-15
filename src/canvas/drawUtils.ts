@@ -46,7 +46,7 @@ export const SCHEME_COOL: ColorScheme = {
   dot: '#30475e', activeDot: '#4c6a92', connectLine: '#6f859f', label: '#30475e', prevLine: '#b8c5d4',
 }
 export const SCHEME_WARM: ColorScheme = {
-  dot: '#6b3e26', activeDot: '#a63d40', connectLine: '#b56147', label: '#6b3e26', prevLine: '#e2c29f',
+  dot: '#8b1a1a', activeDot: '#cc2222', connectLine: '#cc2222', label: '#8b1a1a', prevLine: '#e8a0a0',
 }
 
 // ---- Drawing primitives ----
@@ -60,7 +60,7 @@ function dot(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, col
 
 function drawPoetAvatar(
   ctx: CanvasRenderingContext2D, x: number, y: number,
-  img: HTMLImageElement, size = 58, opacity = 1
+  img: HTMLImageElement, size = 80, opacity = 1
 ) {
   ctx.save(); ctx.globalAlpha = opacity
   ctx.beginPath(); ctx.arc(x, y, size / 2, 0, Math.PI * 2); ctx.clip()
@@ -74,7 +74,7 @@ function drawPoetAvatar(
 
 function drawPoetBadge(
   ctx: CanvasRenderingContext2D, x: number, y: number,
-  author: string, size = 58, opacity = 1
+  author: string, size = 80, opacity = 1
 ) {
   const r = size / 2
   ctx.save(); ctx.globalAlpha = opacity
@@ -91,7 +91,7 @@ function drawPoetBadge(
 
 function glowPoetAvatar(
   ctx: CanvasRenderingContext2D, x: number, y: number,
-  img: HTMLImageElement | null, author: string, color: string, size = 58, opacity = 1
+  img: HTMLImageElement | null, author: string, color: string, size = 80, opacity = 1
 ) {
   ctx.save(); ctx.globalAlpha = opacity * 0.35
   const grd = ctx.createRadialGradient(x, y, size / 2, x, y, size / 2 + 18)
@@ -114,65 +114,46 @@ function quadraticCurve(
   ctx.restore()
 }
 
+function solidLine(
+  ctx: CanvasRenderingContext2D,
+  x1: number, y1: number, x2: number, y2: number,
+  color: string, width = 2, opacity = 1
+) {
+  ctx.save(); ctx.globalAlpha = opacity
+  ctx.beginPath(); ctx.strokeStyle = color; ctx.lineWidth = width
+  ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke()
+  ctx.restore()
+}
+
 // ---- Axes ----
-export function drawAxes(ctx: CanvasRenderingContext2D, width: number, height: number, opacity: number, poem: PoemData) {
-  const layout = getLayout(width, height, poem)
-  const { centerX, centerY, scale, xMin, xMax, yMin, yMax } = layout
+export function drawAxes(ctx: CanvasRenderingContext2D, width: number, height: number, opacity: number) {
+  const layout = getLayout(width, height)
+  const { centerX, centerY, scale } = layout
   ctx.save(); ctx.globalAlpha = opacity
 
   const axisColor = '#4b5550'
-  ctx.strokeStyle = axisColor; ctx.lineWidth = 1.2
+  ctx.strokeStyle = axisColor; ctx.lineWidth = 2.2
 
-  const ar = 7
-  const xAxisStart = centerX + xMin * scale
-  const xAxisEnd = centerX + xMax * scale
-  const yAxisStart = centerY - yMin * scale
-  const yAxisEnd = centerY - yMax * scale
+  const ar = 10
+  const xMax = centerX + 12 * scale
+  const yMin = centerY - 10 * scale
 
-  ctx.beginPath(); ctx.moveTo(xAxisStart, centerY); ctx.lineTo(xAxisEnd, centerY); ctx.stroke()
-  ctx.beginPath(); ctx.moveTo(centerX, yAxisStart); ctx.lineTo(centerX, yAxisEnd); ctx.stroke()
-
-  const tickColor = '#7d877f'
-  const labelColor = '#66716a'
-  const tickLen = 4
-  const majorTicks = [0, 0.5, 1]
-
-  ctx.strokeStyle = tickColor
-  ctx.lineWidth = 1
-  ctx.fillStyle = labelColor
-  ctx.font = "11px 'Noto Sans SC', sans-serif"
-
-  for (const v of majorTicks) {
-    const x = centerX + v * scale
-    if (x >= xAxisStart - 0.5 && x <= xAxisEnd + 0.5) {
-      ctx.beginPath(); ctx.moveTo(x, centerY - tickLen); ctx.lineTo(x, centerY + tickLen); ctx.stroke()
-      ctx.textAlign = 'center'
-      ctx.fillText(v.toFixed(v === 0 ? 0 : 1), x, centerY + 16)
-    }
-
-    const y = centerY - v * scale
-    if (y >= yAxisEnd - 0.5 && y <= yAxisStart + 0.5) {
-      ctx.beginPath(); ctx.moveTo(centerX - tickLen, y); ctx.lineTo(centerX + tickLen, y); ctx.stroke()
-      if (v !== 0) {
-        ctx.textAlign = 'right'
-        ctx.fillText(v.toFixed(1), centerX - 8, y + 4)
-      }
-    }
-  }
+  ctx.beginPath(); ctx.moveTo(centerX, centerY); ctx.lineTo(xMax, centerY); ctx.stroke()
+  ctx.beginPath(); ctx.moveTo(centerX, centerY); ctx.lineTo(centerX, yMin); ctx.stroke()
 
   ctx.beginPath()
-  ctx.moveTo(xAxisEnd, centerY); ctx.lineTo(xAxisEnd - ar, centerY - ar * 0.5); ctx.lineTo(xAxisEnd - ar, centerY + ar * 0.5)
+  ctx.moveTo(xMax, centerY); ctx.lineTo(xMax - ar, centerY - ar * 0.5); ctx.lineTo(xMax - ar, centerY + ar * 0.5)
   ctx.closePath(); ctx.fillStyle = axisColor; ctx.fill()
 
   ctx.beginPath()
-  ctx.moveTo(centerX, yAxisEnd); ctx.lineTo(centerX - ar * 0.5, yAxisEnd + ar); ctx.lineTo(centerX + ar * 0.5, yAxisEnd + ar)
+  ctx.moveTo(centerX, yMin); ctx.lineTo(centerX - ar * 0.5, yMin + ar); ctx.lineTo(centerX + ar * 0.5, yMin + ar)
   ctx.closePath(); ctx.fill()
 
-  ctx.font = "14px 'Noto Serif SC', serif"
+  ctx.font = "bold 18px 'STSong', 'Songti SC', 'Noto Serif SC', serif"
   ctx.fillStyle = axisColor
-  ctx.textAlign = 'left'; ctx.fillText('眼前景物', xAxisEnd - 64, centerY - 8)
-  ctx.textAlign = 'center'; ctx.fillText('内心情绪', centerX + 40, yAxisEnd + 16)
-  ctx.textAlign = 'right'; ctx.fillText('原点', centerX - 6, centerY + 15)
+  ctx.textAlign = 'left'; ctx.fillText('眼前景物 →', xMax - 90, centerY - 12)
+  ctx.textAlign = 'center'; ctx.fillText('↑ 内心情绪', centerX + 46, yMin + 22)
+  ctx.textAlign = 'right'; ctx.fillText('O', centerX - 8, centerY + 20)
 
   ctx.restore()
 }
@@ -239,17 +220,17 @@ export function renderFrame(
   ctx.clearRect(0, 0, width, height)
 
   const { axisOpacity, settledCount, activeLineIdx, subStep, dotPos, lineProgress, moveProgress, stepElapsed } = state
-  const layout = getLayout(width, height, poem)
+  const layout = getLayout(width, height)
   const author = poem.author
 
-  if (axisOpacity > 0) drawAxes(ctx, width, height, axisOpacity, poem)
+  if (axisOpacity > 0) drawAxes(ctx, width, height, axisOpacity)
 
   // Intro & first-line lead-in: avatar at origin
   const isIntroPhase = settledCount === 0 && activeLineIdx < 0
   if (isIntroPhase || (!isIntroPhase && activeLineIdx === 0 && stepElapsed < 2)) {
     const origin = complexToCanvas(0, 0, layout)
-    if (poetImage) drawPoetAvatar(ctx, origin.x, origin.y, poetImage, 58, 1)
-    else drawPoetBadge(ctx, origin.x, origin.y, author, 58, 1)
+    if (poetImage) drawPoetAvatar(ctx, origin.x, origin.y, poetImage, 80, 1)
+    else drawPoetBadge(ctx, origin.x, origin.y, author, 80, 1)
   }
 
   // Settled points + curves
@@ -264,15 +245,19 @@ export function renderFrame(
     if (i > 0) {
       const prev = poem.lines[i - 1]
       const prevPos = complexToCanvas(prev.complex.a, prev.complex.b, layout)
-      const p0 = Complex.from(prev.complex)
-      const p2 = Complex.from(ln.complex)
-      const p1 = getControlPoint(p0, p2)
-      const p1Pos = complexToCanvas(p1.a, p1.b, layout)
-      quadraticCurve(ctx, prevPos.x, prevPos.y, p1Pos.x, p1Pos.y, pos.x, pos.y, scheme.connectLine, 1.5)
+      if (poem.id === 'congjunxing') {
+        solidLine(ctx, prevPos.x, prevPos.y, pos.x, pos.y, scheme.connectLine, 2.5)
+      } else {
+        const p0 = Complex.from(prev.complex)
+        const p2 = Complex.from(ln.complex)
+        const p1 = getControlPoint(p0, p2)
+        const p1Pos = complexToCanvas(p1.a, p1.b, layout)
+        quadraticCurve(ctx, prevPos.x, prevPos.y, p1Pos.x, p1Pos.y, pos.x, pos.y, scheme.connectLine, 2)
+      }
     }
 
-    if (poetImage) drawPoetAvatar(ctx, pos.x, pos.y, poetImage, 58, 1)
-    else drawPoetBadge(ctx, pos.x, pos.y, author, 58, 1)
+    if (poetImage) drawPoetAvatar(ctx, pos.x, pos.y, poetImage, 80, 1)
+    else drawPoetBadge(ctx, pos.x, pos.y, author, 80, 1)
 
     const bubbleText = removeTrailingPunctuation(ln.text)
     ctx.font = "500 20px 'Noto Sans SC', sans-serif"
@@ -310,8 +295,8 @@ export function renderFrame(
     const avatarT = smoothstep((leadT - 0.35) / 0.35)
     const avatarOpacity = 0.04 + avatarT * 0.32
     if (leadT > 0.001 && avatarOpacity > 0.001) {
-      if (poetImage) drawPoetAvatar(ctx, targetPos.x, targetPos.y, poetImage, 58, avatarOpacity)
-      else drawPoetBadge(ctx, targetPos.x, targetPos.y, author, 58, avatarOpacity)
+      if (poetImage) drawPoetAvatar(ctx, targetPos.x, targetPos.y, poetImage, 80, avatarOpacity)
+      else drawPoetBadge(ctx, targetPos.x, targetPos.y, author, 80, avatarOpacity)
     }
 
     const full = removeTrailingPunctuation(targetLine.text)
@@ -347,17 +332,21 @@ export function renderFrame(
       const prevLine = poem.lines[activeLineIdx - 1]
       const prevPos = complexToCanvas(prevLine.complex.a, prevLine.complex.b, layout)
       const lineColor = moveProgress >= 1 ? scheme.connectLine : scheme.prevLine
-      const p0 = Complex.from(prevLine.complex)
-      const p2 = Complex.from(poem.lines[activeLineIdx].complex)
-      const p1 = getControlPoint(p0, p2)
-      const p1Pos = complexToCanvas(p1.a, p1.b, layout)
-      const t = moveProgress
-      const tempCx = prevPos.x + (p1Pos.x - prevPos.x) * t
-      const tempCy = prevPos.y + (p1Pos.y - prevPos.y) * t
-      quadraticCurve(ctx, prevPos.x, prevPos.y, tempCx, tempCy, curr.x, curr.y, lineColor, 1.4, 0.9)
+      if (poem.id === 'congjunxing') {
+        solidLine(ctx, prevPos.x, prevPos.y, curr.x, curr.y, lineColor, 2.5, 0.9)
+      } else {
+        const p0 = Complex.from(prevLine.complex)
+        const p2 = Complex.from(poem.lines[activeLineIdx].complex)
+        const p1 = getControlPoint(p0, p2)
+        const p1Pos = complexToCanvas(p1.a, p1.b, layout)
+        const t = moveProgress
+        const tempCx = prevPos.x + (p1Pos.x - prevPos.x) * t
+        const tempCy = prevPos.y + (p1Pos.y - prevPos.y) * t
+        quadraticCurve(ctx, prevPos.x, prevPos.y, tempCx, tempCy, curr.x, curr.y, lineColor, 2, 0.9)
+      }
     }
 
-    glowPoetAvatar(ctx, curr.x, curr.y, poetImage ?? null, author, scheme.activeDot, 58, 1)
+    glowPoetAvatar(ctx, curr.x, curr.y, poetImage ?? null, author, scheme.activeDot, 80, 1)
   }
 }
 

@@ -7,9 +7,16 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&family=Noto+Serif+SC:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
+    <style>
+      /* 楷体：优先用 Windows/Mac 系统字体，回退到 Noto Serif SC */
+      @font-face {
+        font-family: 'KaiTi-Fallback';
+        src: local('KaiTi'), local('KaiTi_GB2312'), local('楷体'), local('STKaiti');
+      }
+    </style>
   </head>
   <body>
     <div id="root"></div>

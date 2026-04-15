@@ -28,15 +28,7 @@ VITE_DASHSCOPE_MODEL=qwen-plus
 VITE_AI_PROXY_URL=https://complex-plane-proxy.xxx.workers.dev
 ```
 
-生产部署不要提交 `.env` 或 `.env.production`。请在 GitHub 仓库中配置 Variables：
-
-- `VITE_AI_PROXY_URL`（必填，Worker 地址）
-- `VITE_DASHSCOPE_APP_ID`（可选）
-- `VITE_DASHSCOPE_MODEL`（可选）
-
-路径：`Settings -> Secrets and variables -> Actions -> Variables`
-
-说明：这些是前端公开配置，不是密钥。真正的密钥仅放在 Worker Secret：`DASHSCOPE_API_KEY`。
+生产部署默认读取仓库中的 `.env.production`。请把其中的 `VITE_AI_PROXY_URL` 改成你自己的 worker 地址并提交。
 
 ## 3) GitHub Pages 自动部署
 推送 `master` 分支，GitHub Actions 会自动构建并部署到 Pages。

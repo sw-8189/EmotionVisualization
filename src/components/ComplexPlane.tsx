@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { usePlayerStore } from '../store/playerStore'
 import { getCanvasStateFromPoem, getNarrationStateFromPoem } from '../animation/timeline'
-import { renderFrame, SCHEME_COOL, loadPoetImage, getPoetImage } from '../canvas/drawUtils'
+import { renderFrame, SCHEME_COOL, SCHEME_WARM, loadPoetImage, getPoetImage } from '../canvas/drawUtils'
 import liuYuxiImage from '../asset/image/刘禹锡.png'
 import wangChanglingImage from '../asset/image/王昌龄.png'
 import backgroundImage from '../asset/image/底图.png'
@@ -19,12 +19,6 @@ function HighlightedText({ text, tokens, className }: { text: string; tokens: st
         : <span key={i}>{part}</span>
     )}</>
   )
-}
-
-function buildCompactReason(text: string): string {
-  const compact = text.trim()
-  if (compact.length <= 28) return compact
-  return `${compact.slice(0, 28).trim()}…`
 }
 
 export function ComplexPlane() {
@@ -117,7 +111,41 @@ export function ComplexPlane() {
   const currentLine = narr?.phase === 'line' && narr.lineIdx >= 0 && currentPoem
     ? currentPoem.lines[narr.lineIdx] ?? null
     : null
-  const compactReason = currentLine ? buildCompactReason(currentLine.studentSummary) : ''
+
+  const [defsMoved, setDefsMoved] = useState(false)
+  const [defsTextStage, setDefsTextStage] = useState<0 | 1 | 2>(0)
+  const [axisDefUnlocked, setAxisDefUnlocked] = useState(false)
+
+  useEffect(() => {
+    if (defsMoved) return
+    if (axisOpacity >= 0.95) {
+      const t = setTimeout(() => setDefsMoved(true), 120)
+      return () => clearTimeout(t)
+    }
+  }, [axisOpacity, defsMoved])
+
+  useEffect(() => {
+    if (defsTextStage !== 0) return
+    if (axisOpacity > 0) setDefsTextStage(1)
+  }, [axisOpacity, defsTextStage])
+
+
+  // 按 X 解锁纵轴定义
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null
+      const tag = target?.tagName?.toLowerCase()
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') return
+      if (e.altKey || e.ctrlKey || e.metaKey) return
+      if ((e.key === 'x' || e.key === 'X') && !axisDefUnlocked) {
+        e.preventDefault()
+        setAxisDefUnlocked(true)
+        setDefsTextStage(2)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [axisDefUnlocked])
 
   // 右侧解析面板按 X 逐步揭示
   const [titleStage, setTitleStage] = useState<0 | 1 | 2 | 3>(0)
@@ -218,11 +246,14 @@ export function ComplexPlane() {
   function drawCanvas(ctx: CanvasRenderingContext2D, w: number, h: number) {
     if (mode === 'idle' || !currentPoem) {
       ctx.clearRect(0, 0, w, h)
+      ctx.fillStyle = '#f2eadd'
+      ctx.fillRect(0, 0, w, h)
       return
     }
     const state = getCanvasStateFromPoem(elapsed, currentPoem)
     const poetImage = imagesLoaded ? getPoetImage(currentPoem.author) : null
-    renderFrame(ctx, w, h, currentPoem, state, SCHEME_COOL, poetImage)
+    const scheme = currentPoem.id === 'congjunxing' ? SCHEME_WARM : SCHEME_COOL
+    renderFrame(ctx, w, h, currentPoem, state, scheme, poetImage)
   }
 
   const isIdle = mode === 'idle' || !currentPoem
@@ -317,7 +348,7 @@ export function ComplexPlane() {
             }}
           />
 
-          {/* 横轴/竖轴 定义文字 */}
+          {/* 横轴/纵轴 定义文字 */}
           <div
             className="scroll-trailing-cuff pointer-events-none z-20"
             style={{
@@ -325,6 +356,7 @@ export function ComplexPlane() {
               transform: `translateX(${(1 - openProgress) * 3}px)`,
             }}
           />
+
           {/* 内部固定宽容器 */}
           <div
             className="scroll-content-track flex flex-row h-full overflow-hidden"
@@ -377,13 +409,14 @@ export function ComplexPlane() {
             </div>
 
             {/* 右半区：解析面板 */}
-            <div className="scroll-copy-panel w-[50%] h-full relative flex flex-col justify-center items-center p-8 overflow-hidden">
+            <div className="scroll-copy-panel w-[50%] h-full relative flex flex-col justify-center items-center p-5 md:p-6 overflow-y-auto overflow-x-hidden min-w-0">
+
               {/* 逐句解析 */}
               {narr?.phase === 'line' && currentLine && (
-                <div className="scroll-line-panel w-full flex flex-col items-center animate-[fadeIn_0.5s_ease-out]">
+                <div className="scroll-line-panel w-full max-w-full flex flex-col items-center animate-[fadeIn_0.5s_ease-out]">
 
-                  {/* 当前诗句 */}
-                  <div className="scroll-poem-line text-3xl tracking-[0.15em] text-[#2d3c39] font-serif font-bold mb-6 drop-shadow-sm text-center">
+                  {/* 当前诗句：宋体，特大加粗 */}
+                  <div className="narration-title scroll-poem-line text-3xl md:text-4xl tracking-[0.16em] text-[#2d3c39] font-bold mb-6 drop-shadow-sm text-center max-w-full break-words">
                     <HighlightedText
                       text={currentLine.text.replace(/[，。！？；：、,.!?;:]$/, '')}
                       tokens={currentLine.realTokens}
@@ -393,34 +426,34 @@ export function ComplexPlane() {
 
                   <div className="w-28 h-[2px] bg-[#9a6d4f]/28 mb-8" />
 
-                  <div className="w-[92%] flex flex-col">
-                    <h3 className="scroll-section-title text-xl font-serif text-[#8c6246] mb-5 font-bold tracking-widest flex items-center gap-2">
+                  <div className="w-full max-w-[92%] min-w-0 flex flex-col">
+                    <h3 className="narration-title scroll-section-title text-xl text-[#8c6246] mb-5 font-bold tracking-widest flex items-center gap-2">
                       <span className="w-1 h-5 bg-[#8c6246] rounded-sm" />
                       解析
                     </h3>
 
-                    <div className="scroll-analysis-body text-xl text-[#4f463e] leading-[2.0] font-serif">
+                    <div className="narration-body scroll-analysis-body text-xl text-[#4f463e] leading-[2.0]">
                       <div className={`flex gap-2 items-baseline transition-all duration-300 ${titleStage >= 1 ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'}`}>
-                        <span className="text-[#8c4a4a] font-bold tracking-widest whitespace-nowrap">横轴位置</span>
+                        <span className="narration-title text-[#8c4a4a] font-bold tracking-widest whitespace-nowrap">横轴位置</span>
                         <span className="text-[#8c4a4a] font-bold">：</span>
-                        <span className={`transition-all duration-300 ${revealStage >= 1 ? 'opacity-100' : 'opacity-0'}`}>
+                        <span className={`break-words transition-all duration-300 ${revealStage >= 1 ? 'opacity-100' : 'opacity-0'}`}>
                           {currentLine.realExplanation}
                         </span>
                       </div>
 
                       <div className={`mt-5 flex gap-2 items-baseline transition-all duration-300 ${titleStage >= 2 ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'}`}>
-                        <span className="text-[#8c4a4a] font-bold tracking-widest whitespace-nowrap">纵轴位置</span>
+                        <span className="narration-title text-[#8c4a4a] font-bold tracking-widest whitespace-nowrap">纵轴位置</span>
                         <span className="text-[#8c4a4a] font-bold">：</span>
-                        <span className={`transition-all duration-300 ${revealStage >= 2 ? 'opacity-100' : 'opacity-0'}`}>
+                        <span className={`break-words transition-all duration-300 ${revealStage >= 2 ? 'opacity-100' : 'opacity-0'}`}>
                           {currentLine.imagExplanation}
                         </span>
                       </div>
 
                       <div className={`mt-5 flex gap-2 items-baseline transition-all duration-300 ${titleStage >= 3 ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'}`}>
-                        <span className="text-[#8c4a4a] font-bold tracking-widest whitespace-nowrap">原因分析</span>
+                        <span className="narration-title text-[#8c4a4a] font-bold tracking-widest whitespace-nowrap">原因分析</span>
                         <span className="text-[#8c4a4a] font-bold">：</span>
-                        <span className={`transition-all duration-300 ${revealStage >= 3 ? 'opacity-100' : 'opacity-0'}`}>
-                          {compactReason}
+                        <span className={`break-words transition-all duration-300 ${revealStage >= 3 ? 'opacity-100' : 'opacity-0'}`}>
+                          {currentLine.studentSummary}
                         </span>
                       </div>
                     </div>
@@ -431,10 +464,10 @@ export function ComplexPlane() {
               {/* 引入阶段 */}
               {narr?.phase === 'intro' && currentPoem && (
                 <div className="scroll-intro text-center animate-[fadeIn_0.8s_ease-out]">
-                  <div className="text-3xl font-serif font-bold text-[#2d3c39] mb-2">《{currentPoem.title}》</div>
-                  <div className="text-base text-[#617670] mb-5">{currentPoem.author}</div>
+                  <div className="narration-title text-3xl font-bold text-[#2d3c39] mb-2">《{currentPoem.title}》</div>
+                  <div className="narration-title text-base text-[#617670] mb-5">{currentPoem.author}</div>
                   {currentPoem.lines.map((ln, i) => (
-                    <div key={i} className="text-lg text-[#435753] leading-loose tracking-[0.12em] font-serif">{ln.text}</div>
+                    <div key={i} className="narration-body text-lg text-[#435753] leading-loose tracking-[0.12em]">{ln.text}</div>
                   ))}
                 </div>
               )}
@@ -442,10 +475,10 @@ export function ComplexPlane() {
               {/* 全诗结论 */}
               {(narr?.phase === 'product' || (narr?.phase === 'idle' && elapsed > 0)) && currentPoem?.productConclusion && (
                 <div className="scroll-summary w-[85%] flex flex-col items-center text-center animate-[fadeIn_0.5s_ease-out]">
-                  <h3 className="text-2xl font-serif text-[#8c4a4a] mb-6 font-bold tracking-widest border-b-2 border-[#8c4a4a]/50 pb-3 px-6">
+                  <h3 className="narration-title text-2xl text-[#8c4a4a] mb-6 font-bold tracking-widest border-b-2 border-[#8c4a4a]/50 pb-3 px-6">
                     全诗升华
                   </h3>
-                  <p className="text-xl text-[#2d3c39] leading-loose font-serif">{currentPoem?.productConclusion}</p>
+                  <p className="narration-body text-xl text-[#2d3c39] leading-loose">{currentPoem?.productConclusion}</p>
                 </div>
               )}
 
@@ -459,7 +492,8 @@ export function ComplexPlane() {
           </div>
           {currentPoem && (
             <div
-              className={`scroll-axis-legend scroll-axis-legend-dock absolute left-7 bottom-6 z-20 pointer-events-none transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${showAxisLegend ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'}`}
+              className={`scroll-axis-legend scroll-axis-legend-dock absolute bottom-6 z-20 pointer-events-none transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${showAxisLegend ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'}`}
+              style={{ left: '104px' }}
             >
               <div className="flex flex-wrap items-start gap-2">
                 {axisDefinitionItems.map((item, index) => (

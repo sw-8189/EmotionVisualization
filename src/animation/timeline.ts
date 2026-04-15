@@ -125,9 +125,15 @@ export function getCanvasStateFromPoem(elapsed: number, poem: PoemData): CanvasA
       subStep = moveT < 0.5 ? 'real' : 'imag'
       const easedT = easeInOut(moveT)
 
-      const controlPoint = getControlPoint(from, to)
-      const current = Complex.quadraticBezier(from, controlPoint, to, easedT)
-      dotPos = { a: current.a, b: current.b }
+      if (poem.id === 'congjunxing') {
+        // 从军行：直线移动（线性插值）
+        dotPos = { a: from.a + (to.a - from.a) * easedT, b: from.b + (to.b - from.b) * easedT }
+      } else {
+        // 石头城：曲线移动（贝塞尔）
+        const controlPoint = getControlPoint(from, to)
+        const current = Complex.quadraticBezier(from, controlPoint, to, easedT)
+        dotPos = { a: current.a, b: current.b }
+      }
       lineProgress = 1
       moveProgress = easedT
     } else {
