@@ -126,8 +126,14 @@ function solidLine(
 }
 
 // ---- Axes ----
-export function drawAxes(ctx: CanvasRenderingContext2D, width: number, height: number, opacity: number) {
-  const layout = getLayout(width, height)
+export function drawAxes(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  opacity: number,
+  options?: { fullscreen?: boolean }
+) {
+  const layout = getLayout(width, height, options)
   const { centerX, centerY, scale } = layout
   ctx.save(); ctx.globalAlpha = opacity
 
@@ -215,15 +221,16 @@ export function renderFrame(
   poem: PoemData,
   state: CanvasAnimState,
   scheme: ColorScheme = SCHEME_COOL,
-  poetImage?: HTMLImageElement | null
+  poetImage?: HTMLImageElement | null,
+  options?: { fullscreen?: boolean }
 ) {
   ctx.clearRect(0, 0, width, height)
 
   const { axisOpacity, settledCount, activeLineIdx, subStep, dotPos, lineProgress, moveProgress, stepElapsed } = state
-  const layout = getLayout(width, height)
+  const layout = getLayout(width, height, options)
   const author = poem.author
 
-  if (axisOpacity > 0) drawAxes(ctx, width, height, axisOpacity)
+  if (axisOpacity > 0) drawAxes(ctx, width, height, axisOpacity, options)
 
   // Intro & first-line lead-in: avatar at origin
   const isIntroPhase = settledCount === 0 && activeLineIdx < 0

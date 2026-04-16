@@ -9,22 +9,32 @@ export interface CanvasLayout {
   scale: number
 }
 
+export interface LayoutOptions {
+  fullscreen?: boolean
+}
+
 /** 第一象限布局：原点在左下，x∈[0,12], y∈[0,10] */
-export function getLayout(width: number, height: number): CanvasLayout {
-  const MARGIN = 60
+export function getLayout(width: number, height: number, options?: LayoutOptions): CanvasLayout {
+  const isFullscreen = Boolean(options?.fullscreen)
+  const marginLeft = isFullscreen ? 72 : 60
+  const marginTop = isFullscreen ? 64 : 60
+  // Fullscreen: use viewport-relative bottom margin so axis origin stays higher on large screens.
+  const marginBottom = isFullscreen
+    ? Math.min(235, Math.max(150, Math.round(height * 0.225)))
+    : 60
   const H_DOMAIN = 12
   const V_DOMAIN = 10
 
   const scale = Math.min(
-    (width - MARGIN * 2) / H_DOMAIN,
-    (height - MARGIN * 2) / V_DOMAIN
+    (width - marginLeft * 2) / H_DOMAIN,
+    (height - marginTop - marginBottom) / V_DOMAIN
   )
 
   return {
     width,
     height,
-    centerX: MARGIN,
-    centerY: height - MARGIN,
+    centerX: marginLeft,
+    centerY: height - marginBottom,
     scale,
   }
 }

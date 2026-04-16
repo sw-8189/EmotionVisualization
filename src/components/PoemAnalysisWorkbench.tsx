@@ -143,7 +143,19 @@ const PROMPT_TEMPLATE = `【角色】
 2. 字段必须包含: title, author, lines, trajectory_type, overall_summary
 3. lines 长度为 4，每项必须包含:
 line_index,text,scene_label,emotion_label,keywords,reason,needs_review
-4. keywords 数量为 1~3，reason 不超过 30 字`
+4. keywords 数量为 1~3，reason 不超过 30 字
+5. 严禁在任何字段中输出坐标/公式/数值映射，例如：X=3.0、Y=1.0、a=、b=、(x,y)、Z1=、复平面坐标`
+
+function stripCoordinateText(raw: string): string {
+  return raw
+    .replace(/[XYab]\s*=\s*[-+]?\d+(?:\.\d+)?/gi, '')
+    .replace(/\(\s*[-+]?\d+(?:\.\d+)?\s*,\s*[-+]?\d+(?:\.\d+)?\s*\)/g, '')
+    .replace(/Z\d*\s*=\s*\([^)]*\)/gi, '')
+    .replace(/复平面坐标|坐标映射|数值映射/g, '')
+    .replace(/，\s*，/g, '，')
+    .replace(/\s{2,}/g, ' ')
+    .trim()
+}
 
 function getLineIndexTone(lineIndex: number, isActive: boolean): string {
   const tones = [
@@ -214,7 +226,7 @@ function validateApiResult(raw: ApiResult, expectedLines: string[]): ApiResult {
       text: expectedLines[i] ?? line.text ?? '',
       needs_review: Boolean(line.needs_review),
       keywords: Array.isArray(line.keywords) ? line.keywords.slice(0, 3) : [],
-      reason: typeof line.reason === 'string' ? line.reason : '',
+      reason: typeof line.reason === 'string' ? stripCoordinateText(line.reason) : '',
     }
   })
 

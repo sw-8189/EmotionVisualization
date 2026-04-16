@@ -40,6 +40,7 @@ export function ComplexPlane() {
 
   const [imagesLoaded, setImagesLoaded] = useState(false)
   const [isOpen, setIsOpen] = useState(false)
+  const [isFullscreen, setIsFullscreen] = useState(false)
   const [openProgress, setOpenProgress] = useState(0)
   const [shellWidth, setShellWidth] = useState(0)
 
@@ -57,6 +58,13 @@ export function ComplexPlane() {
   useEffect(() => {
     openProgressRef.current = openProgress
   }, [openProgress])
+
+  useEffect(() => {
+    const onChange = () => setIsFullscreen(!!document.fullscreenElement)
+    document.addEventListener('fullscreenchange', onChange)
+    onChange()
+    return () => document.removeEventListener('fullscreenchange', onChange)
+  }, [])
 
   useEffect(() => {
     const target = isOpen ? 1 : 0
@@ -253,7 +261,7 @@ export function ComplexPlane() {
     const state = getCanvasStateFromPoem(elapsed, currentPoem)
     const poetImage = imagesLoaded ? getPoetImage(currentPoem.author) : null
     const scheme = currentPoem.id === 'congjunxing' ? SCHEME_WARM : SCHEME_COOL
-    renderFrame(ctx, w, h, currentPoem, state, scheme, poetImage)
+    renderFrame(ctx, w, h, currentPoem, state, scheme, poetImage, { fullscreen: isFullscreen })
   }
 
   const isIdle = mode === 'idle' || !currentPoem
@@ -293,8 +301,12 @@ export function ComplexPlane() {
       {/* 卷轴总容器 */}
       <div
         ref={shellRef}
-        className="scroll-shell drop-shadow-[0_24px_48px_rgba(37,28,21,0.34)] scale-[0.985]"
-        style={{ width: '96%', maxWidth: '1400px', height: '88%' }}
+        className={`scroll-shell drop-shadow-[0_24px_48px_rgba(37,28,21,0.34)] ${isFullscreen ? 'scale-[0.95] -translate-y-[2.2%]' : 'scale-[0.97]'}`}
+        style={{
+          width: isFullscreen ? '95%' : '95%',
+          maxWidth: isFullscreen ? 'none' : '1400px',
+          height: isFullscreen ? '91%' : '86%',
+        }}
       >
         {/* 左木轴 */}
         <div className="scroll-rod scroll-rod-left absolute inset-y-0 left-0 z-30" style={{ width: `${rodWidth}px` }}>
