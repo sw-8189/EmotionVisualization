@@ -19,18 +19,23 @@ function smoothstep(t: number) {
 // ---- Image cache ----
 const imageCache = new Map<string, HTMLImageElement>()
 
+function normalizeAuthorKey(author: string): string {
+  return author.replace(/\s+/g, '')
+}
+
 export function loadPoetImage(author: string, imageUrl: string): Promise<HTMLImageElement> {
-  if (imageCache.has(author)) return Promise.resolve(imageCache.get(author)!)
+  const key = normalizeAuthorKey(author)
+  if (imageCache.has(key)) return Promise.resolve(imageCache.get(key)!)
   return new Promise((resolve, reject) => {
     const img = new Image()
-    img.onload = () => { imageCache.set(author, img); resolve(img) }
+    img.onload = () => { imageCache.set(key, img); resolve(img) }
     img.onerror = () => reject(new Error(`Failed to load image for ${author}`))
     img.src = imageUrl
   })
 }
 
 export function getPoetImage(author: string): HTMLImageElement | null {
-  return imageCache.get(author) ?? null
+  return imageCache.get(normalizeAuthorKey(author)) ?? null
 }
 
 // ---- Color Schemes ----

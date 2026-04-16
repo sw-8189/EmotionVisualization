@@ -106,9 +106,22 @@ export function ComplexPlane() {
 
   // 预加载诗人图片
   useEffect(() => {
+    const loadWithRetry = async (author: string, imageUrl: string) => {
+      try {
+        await loadPoetImage(author, imageUrl)
+      } catch {
+        try {
+          await loadPoetImage(author, imageUrl)
+        } catch {
+          return null
+        }
+      }
+      return true
+    }
+
     Promise.all([
-      loadPoetImage('刘禹锡', liuYuxiImage).catch(() => null),
-      loadPoetImage('王昌龄', wangChanglingImage).catch(() => null),
+      loadWithRetry('刘禹锡', liuYuxiImage),
+      loadWithRetry('王昌龄', wangChanglingImage),
     ]).finally(() => setImagesLoaded(true))
   }, [])
 
@@ -236,7 +249,11 @@ export function ComplexPlane() {
       canvas.style.width = `${width}px`
       canvas.style.height = `${height}px`
       const ctx = canvas.getContext('2d')
-      if (ctx) { ctx.scale(dpr, dpr); drawCanvas(ctx, width, height) }
+      if (ctx) {
+        // Always reset transform before drawing to prevent cumulative scaling.
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+        drawCanvas(ctx, width, height)
+      }
     })
     observer.observe(container)
     return () => observer.disconnect()
@@ -248,6 +265,7 @@ export function ComplexPlane() {
     if (!canvas || !container) return
     const ctx = canvas.getContext('2d')
     if (!ctx) return
+    ctx.setTransform(dprRef.current, 0, 0, dprRef.current, 0, 0)
     drawCanvas(ctx, container.clientWidth, container.clientHeight)
   }, [elapsed, mode, currentPoem, imagesLoaded])
 
