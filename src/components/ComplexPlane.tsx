@@ -3,8 +3,7 @@ import { usePlayerStore } from '../store/playerStore'
 import { getCanvasStateFromPoem, getNarrationStateFromPoem } from '../animation/timeline'
 import { renderFrame, SCHEME_COOL, SCHEME_WARM, loadPoetImage, getPoetImage } from '../canvas/drawUtils'
 import backgroundImage from '../asset/image/底图.png'
-import { PoetBadge } from './PoetBadge'
-import { getKnownPoetPortraitEntries, getPoetPortraitUrl } from '../constants/poetPortraits'
+import { getKnownPoetPortraitEntries } from '../constants/poetPortraits'
 
 function HighlightedText({ text, tokens, className }: { text: string; tokens: string[]; className: string }) {
   if (!tokens.length) return <span>{text}</span>
@@ -129,8 +128,6 @@ export function ComplexPlane() {
   const currentLine = narr?.phase === 'line' && narr.lineIdx >= 0 && currentPoem
     ? currentPoem.lines[narr.lineIdx] ?? null
     : null
-  const poetAuthor = currentPoem?.author ?? ''
-  const poetPortraitSrc = poetAuthor ? getPoetPortraitUrl(poetAuthor) : null
 
   const [defsMoved, setDefsMoved] = useState(false)
   const [defsTextStage, setDefsTextStage] = useState<0 | 1 | 2>(0)
@@ -443,21 +440,6 @@ export function ComplexPlane() {
               {/* 逐句解析 */}
               {narr?.phase === 'line' && currentLine && (
                 <div className="scroll-line-panel w-full max-w-full flex flex-col items-center animate-[fadeIn_0.5s_ease-out]">
-                  <div className="mb-6 flex items-center justify-center gap-4">
-                    <PoetBadge
-                      author={poetAuthor}
-                      imageSrc={poetPortraitSrc}
-                      size={74}
-                      className="shadow-[0_12px_26px_rgba(42,31,23,0.16)]"
-                    />
-                    <div className="text-left">
-                      <div className="narration-title text-[12px] md:text-[13px] tracking-[0.18em] text-[#8d7766]">诗人</div>
-                      <div className="narration-title text-[18px] md:text-[20px] text-[#5d4738] tracking-[0.12em]">
-                        {poetAuthor}
-                      </div>
-                    </div>
-                  </div>
-
                   {/* 当前诗句：宋体，特大加粗 */}
                   <div className="narration-title scroll-poem-line text-3xl md:text-4xl tracking-[0.16em] text-[#2d3c39] font-bold mb-6 drop-shadow-sm text-center max-w-full break-words">
                     <HighlightedText
@@ -507,14 +489,6 @@ export function ComplexPlane() {
               {/* 引入阶段 */}
               {narr?.phase === 'intro' && currentPoem && (
                 <div className="scroll-intro text-center animate-[fadeIn_0.8s_ease-out]">
-                  <div className="mb-5 flex justify-center">
-                    <PoetBadge
-                      author={currentPoem.author}
-                      imageSrc={poetPortraitSrc}
-                      size={92}
-                      className="shadow-[0_16px_30px_rgba(42,31,23,0.18)]"
-                    />
-                  </div>
                   <div className="narration-title text-3xl font-bold text-[#2d3c39] mb-2">《{currentPoem.title}》</div>
                   <div className="narration-title text-base text-[#617670] mb-5">{currentPoem.author}</div>
                   {currentPoem.lines.map((ln, i) => (
@@ -526,17 +500,6 @@ export function ComplexPlane() {
               {/* 全诗结论 */}
               {(narr?.phase === 'product' || (narr?.phase === 'idle' && elapsed > 0)) && currentPoem?.productConclusion && (
                 <div className="scroll-summary w-[85%] flex flex-col items-center text-center animate-[fadeIn_0.5s_ease-out]">
-                  <div className="mb-5 flex flex-col items-center gap-3">
-                    <PoetBadge
-                      author={currentPoem.author}
-                      imageSrc={poetPortraitSrc}
-                      size={80}
-                      className="shadow-[0_12px_26px_rgba(42,31,23,0.16)]"
-                    />
-                    <div className="narration-title text-[16px] md:text-[18px] text-[#6b5240] tracking-[0.12em]">
-                      {currentPoem.author}
-                    </div>
-                  </div>
                   <h3 className="narration-title text-2xl text-[#8c4a4a] mb-6 font-bold tracking-widest border-b-2 border-[#8c4a4a]/50 pb-3 px-6">
                     全诗升华
                   </h3>
