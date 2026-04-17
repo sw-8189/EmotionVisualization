@@ -6,6 +6,7 @@ import { getLayout, complexToCanvas, getControlPoint, clamp } from '../math/mapp
 import { Complex } from '../math/complex'
 import { PoemData } from '../types/poem'
 import { CanvasAnimState } from '../animation/timeline'
+import { normalizePoetAuthor } from '../constants/poetPortraits'
 
 function removeTrailingPunctuation(text: string): string {
   return text.replace(/[，。！？；：、,.!?;:]$/, '')
@@ -20,7 +21,7 @@ function smoothstep(t: number) {
 const imageCache = new Map<string, HTMLImageElement>()
 
 function normalizeAuthorKey(author: string): string {
-  return author.replace(/\s+/g, '')
+  return normalizePoetAuthor(author)
 }
 
 export function loadPoetImage(author: string, imageUrl: string): Promise<HTMLImageElement> {
